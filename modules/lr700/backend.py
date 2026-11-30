@@ -23,6 +23,8 @@ from collections.abc import Callable, Mapping
 from copy import deepcopy
 from typing import Any
 
+from pyvisa.errors import VisaIOError
+
 from labcontrol.module_api import (
     ModuleError,
     ModuleAPI,
@@ -1605,6 +1607,8 @@ class LR700Backend:
                     transport.close()
                 except Exception:
                     pass
+            if not isinstance(exc, (OSError, VisaIOError)):
+                raise
             raise ModuleError(
                 f"Could not verify LR-700 resource {resource_id!r}: "
                 f"{type(exc).__name__}: {exc}",
@@ -1645,7 +1649,9 @@ class LR700Backend:
                 "LR700_COMMAND_REJECTED",
                 command,
             ) from exc
-        except Exception as exc:
+        except instrument.LR700InvalidReplyError as exc:
+            raise ModuleError(str(exc), "LR700_INVALID_REPLY", command) from exc
+        except (OSError, VisaIOError) as exc:
             self._close_transport()
             raise ModuleError(
                 "LR-700 write result is uncertain; command "
@@ -1679,19 +1685,22 @@ class LR700Backend:
                 try:
                     self._reopen_transport(settings, api)
                     transport = self.transport
-                except Exception as exc:
+                except (OSError, VisaIOError) as exc:
                     last_error = exc
             if transport is not None:
                 try:
                     reply = str(
                         transport.query(command)
                     ).strip()
-                except Exception as exc:
+                except (OSError, VisaIOError) as exc:
                     last_error = exc
                 else:
                     if not reply:
-                        last_error = ValueError(
-                            "empty response"
+                        api.warn("LR700_IO_RETRY", None, command)
+                        raise ModuleError(
+                            f"LR-700 returned an empty reply to {command}",
+                            "LR700_INVALID_REPLY",
+                            command,
                         )
                     elif reply.casefold() == "error":
                         api.warn("LR700_IO_RETRY", None, command)
@@ -2000,7 +2009,7 @@ class LR700Backend:
     ) -> str | None:
         """在取消/异常路径直接按当前电阻量程设置最低激励，返回未确认原因而不吞掉原异常。
 
-        先使用当前 session；失败后关闭并有界地重开一次，再重发绝对安全命令。成功
+        先使用当前 session；仅通信失败后关闭并有界地重开一次，再重发绝对安全命令。成功
         后保持连接，供仍 Enabled 的模块继续使用。此方法不无限重试，也不把进程回收
         等同于仪表安全。
         """
@@ -2053,6 +2062,8 @@ class LR700Backend:
                         except Exception:
                             pass
                     self.transport = None
+                    if not isinstance(exc, (OSError, VisaIOError)):
+                        break
                     continue
             try:
                 if initial is None:
@@ -2094,10 +2105,9 @@ class LR700Backend:
                 return None
             except Exception as exc:
                 last_error = exc
-                # 前序清理失败后丢弃可能损坏的 session；最后一轮失败直接报告，避免
-                # 安全清理无限阻塞 worker 退出。
-                if attempt < self._SAFE_CLEANUP_ATTEMPTS - 1:
-                    self._close_transport()
+                if not isinstance(exc, (OSError, VisaIOError)) or attempt == self._SAFE_CLEANUP_ATTEMPTS - 1:
+                    break
+                self._close_transport()
         assert last_error is not None
         return (
             f"{type(last_error).__name__}: "

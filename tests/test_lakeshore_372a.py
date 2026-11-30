@@ -7,6 +7,10 @@ import tempfile
 import unittest
 from copy import deepcopy
 from pathlib import Path
+from unittest.mock import patch
+
+from pyvisa.constants import StatusCode
+from pyvisa.errors import VisaIOError
 
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -737,6 +741,86 @@ class LakeShore372ABackendTests(unittest.TestCase):
         self.assertIn("LS372_IO_RETRY", warning_codes)
         self.assertIn("LS372_IO_RETRY", resolve_codes)
 
+    def test_driver_errors_propagate_without_reconnecting(self) -> None:
+        state = _FakeVisaState()
+        backend = self._backend(state)
+        context = self._context([])
+        settings = default_settings()
+        settings["resource"] = "GPIB0::12::INSTR"
+        open_module(backend, context)
+        backend.configure(settings, context)
+        original = backend.transport
+        for error in (ValueError("driver error"), ModuleError("bad reply", "LS372_INVALID_REPLY")):
+            with self.subTest(error=error), patch.object(original, "query", side_effect=error):
+                with self.assertRaises(type(error)) as caught:
+                    backend._query_text("RDGR? 1", context)
+                self.assertIs(caught.exception, error)
+            with self.subTest(write_error=error), patch.object(original, "write", side_effect=error):
+                with self.assertRaises(type(error)) as caught:
+                    backend._write("SCAN 1,0", context)
+                self.assertIs(caught.exception, error)
+        self.assertEqual(len(state.opened), 1)
+        self.assertEqual(state.closed, 0)
+        self.assertIs(backend.transport, original)
+
+    def test_invalid_measurement_replies_preserve_connection(self) -> None:
+        for reply in ("", "invalid", "nan"):
+            with self.subTest(reply=reply):
+                state = _FakeVisaState()
+                messages = []
+                backend = self._backend(state)
+                context = self._context(messages, [
+                    _system_sample(1, 1, 10), _system_sample(2, 3, 30),
+                ])
+                settings = default_settings()
+                settings["resource"] = "GPIB0::12::INSTR"
+                open_module(backend, context)
+                backend.configure(settings, context)
+                run_start(backend, context)
+                original = backend.transport
+                state.query_overrides["RDGR? 1"] = reply
+
+                measure_module(backend, context)
+
+                rows = [payload["values"] for kind, payload in messages if kind == "row"]
+                self.assertEqual(rows[0]["StatusCode"], 3)
+                self.assertNotIn("R1", rows[0])
+                self.assertEqual(len(state.opened), 1)
+                self.assertEqual(state.closed, 0)
+                self.assertIs(backend.transport, original)
+
+    def test_reconnect_identity_error_stops_retries(self) -> None:
+        state = _FakeVisaState()
+        backend = self._backend(state)
+        context = self._context([])
+        settings = default_settings()
+        settings.update(resource="GPIB0::12::INSTR", retry_attempts=5)
+        open_module(backend, context)
+        backend.configure(settings, context)
+        state.failures["RDGR? 1"] = 1
+        state.identity = "LSCI,MODEL340,0,1"
+
+        with self.assertRaises(ModuleError) as caught:
+            backend._query_text("RDGR? 1", context)
+
+        self.assertEqual(caught.exception.code, "LS372_IDENTITY_MISMATCH")
+        self.assertEqual(len(state.opened), 2)
+
+    def test_visa_timeout_still_reconnects(self) -> None:
+        state = _FakeVisaState()
+        backend = self._backend(state)
+        context = self._context([])
+        settings = default_settings()
+        settings["resource"] = "GPIB0::12::INSTR"
+        open_module(backend, context)
+        backend.configure(settings, context)
+        original = backend.transport
+        with patch.object(original, "query", side_effect=VisaIOError(StatusCode.error_timeout)):
+            self.assertTrue(backend._query_text("RDGR? 1", context))
+        self.assertEqual(len(state.opened), 2)
+        self.assertEqual(state.closed, 1)
+        self.assertIsNot(backend.transport, original)
+
     def test_exhausted_read_retry_is_fatal_and_shunted(
         self,
     ) -> None:
@@ -854,7 +938,7 @@ class LakeShore372ABackendTests(unittest.TestCase):
             backend.configure(settings, context)
         self.assertEqual(
             identity.exception.code,
-            "LS372_CONNECTION_FAILED",
+            "LS372_IDENTITY_MISMATCH",
         )
         self.assertGreaterEqual(state.closed, 1)
 

@@ -18,6 +18,8 @@ from collections.abc import Callable, Mapping
 from copy import deepcopy
 from typing import Any
 
+from pyvisa.errors import VisaIOError
+
 from labcontrol.module_api import (
     ModuleError,
     ModuleAPI,
@@ -755,6 +757,8 @@ class LakeShore372ABackend:
                     transport.close()
             except Exception:
                 pass
+            if not isinstance(exc, (OSError, VisaIOError)):
+                raise
             raise ModuleError(
                 f"Could not connect to resource {resource_id!r}: "
                 f"{type(exc).__name__}: {exc}",
@@ -798,7 +802,7 @@ class LakeShore372ABackend:
             )
         try:
             transport.write(command)
-        except Exception as exc:
+        except (OSError, VisaIOError) as exc:
             raise ModuleError(
                 f"Model 372 write result is uncertain for "
                 f"{command}: {type(exc).__name__}: {exc}",
@@ -839,7 +843,7 @@ class LakeShore372ABackend:
     ) -> Any:
         """重试只读查询，并把最终失败升级为 ModuleError。
 
-        查询失败不会改变仪表状态，因此允许在固定次数内重连后重试。写命令必须经过
+        仅传输层通信故障允许在固定次数内重连后重试，协议和驱动错误直接上抛。写命令必须经过
         :meth:`_write` 单次发送；不能把不确定写入交给本函数重放。
         """
 
@@ -861,12 +865,12 @@ class LakeShore372ABackend:
                     break
                 try:
                     self._reopen_transport(settings, api)
-                except Exception as reopen_error:
+                except (OSError, VisaIOError) as reopen_error:
                     last_error = reopen_error
                 continue
             try:
                 result = operation(transport)
-            except Exception as exc:
+            except (OSError, VisaIOError) as exc:
                 last_error = exc
                 if attempt >= attempts:
                     break
@@ -880,7 +884,7 @@ class LakeShore372ABackend:
                 self._waiter(api, 0.2)
                 try:
                     self._reopen_transport(settings, api)
-                except Exception as reopen_error:
+                except (OSError, VisaIOError) as reopen_error:
                     last_error = reopen_error
                 continue
             api.warn("LS372_IO_RETRY", None, command)

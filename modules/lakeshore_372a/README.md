@@ -65,6 +65,11 @@ next slot while channel and safety state remain known. Exhausted GPIB retries,
 an uncertain write, invalid settings readback, stale system snapshots, identity
 mismatch, or unconfirmed shunt are system Errors and stop the SEQ.
 
+Only transport errors (OS/VISA I/O failures) trigger bounded reconnection.
+Invalid replies and driver exceptions are handled directly without reconnecting.
+If identity verification fails after a genuine communication failure, retries
+stop immediately and the identity error is reported directly.
+
 ## Safety and first hardware test
 
 - Enable calls `open(api)` and reads the core's confirmed Measurement resource

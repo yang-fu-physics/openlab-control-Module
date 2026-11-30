@@ -195,6 +195,11 @@ Non-zero status is a recoverable Warning and does not stop the SEQ. Every
 nonzero row retains the temperature/field averages and `StatusCode`, but leaves
 the current slot's R/X fields empty; all unmeasured slots are empty as well.
 
+Only transport errors (OS/VISA I/O failures) trigger bounded reconnection.
+Empty or malformed replies, command rejection and driver exceptions are handled
+directly without reconnecting. A failed minimum-excitation readback also preserves
+the current session and reports the unconfirmed state; it does not reopen it.
+
 ## Excitation safety boundary
 
 The LR-700 command set does not provide a true excitation-off command. The
