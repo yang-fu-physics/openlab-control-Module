@@ -532,6 +532,58 @@ class LakeShore372ABackendTests(unittest.TestCase):
             "Shunted",
         )
 
+    def test_system_snapshots_bracket_filter_settle(self):
+        for filter_enabled in (False, True):
+            with self.subTest(filter_enabled=filter_enabled):
+                state = _FakeVisaState()
+                timeline = []
+                elapsed = 0.0
+
+                def wait(_api, seconds):
+                    nonlocal elapsed
+                    timeline.append(("wait", seconds))
+                    elapsed += seconds
+
+                def sample(_timeout):
+                    timeline.append(("snapshot", elapsed))
+                    return _system_sample(elapsed, 10.0 + elapsed, 100.0 * elapsed)
+
+                backend = LakeShore372ABackend(transport_factory=state.factory, waiter=wait)
+                context = TestModuleAPI({}, lambda *_: None, sample, lambda _: "running", 120.0)
+                settings = default_settings()
+                settings.update(resource="GPIB0::12::INSTR", pause_seconds=3,
+                                filter_settle_seconds=7,
+                                filter_enabled=filter_enabled)
+                open_module(backend, context)
+                backend.configure(settings, context)
+                run_start(backend, context)
+                row = measure_module(backend, context)
+
+                self.assertEqual(timeline, [
+                    ("wait", 3.0), ("snapshot", 3.0),
+                    ("wait", 7.0), ("snapshot", 10.0),
+                ])
+                self.assertAlmostEqual(row["TemperatureAverage"], 16.5)
+                self.assertAlmostEqual(row["FieldAverage"], 650.0)
+                self.assertEqual(backend._estimated_measure_seconds(backend.applied_settings), 22.0)
+                self.assertNotIn("dwell_seconds", backend.applied_settings)
+                self.assertIn(("write", "INSET 1,1,7,3,0,2"), state.commands)
+                self.assertIn(("write", f"FILTER 1,{int(filter_enabled)},7,40"), state.commands)
+                backend.close(context)
+
+    def test_filter_settle_exceeding_operation_budget_fails_before_connect(self):
+        state = _FakeVisaState()
+        backend = self._backend(state)
+        context = self._context([])
+        settings = default_settings()
+        settings.update(resource="GPIB0::12::INSTR", pause_seconds=3,
+                        filter_settle_seconds=200)
+        open_module(backend, context)
+        with self.assertRaises(ModuleError) as caught:
+            backend.configure(settings, context)
+        self.assertEqual(caught.exception.code, "LS372_MEASURE_TIMEOUT_UNSAFE")
+        self.assertEqual(state.opened, [])
+
     def test_reapply_shunts_old_inputs_before_closing_session(
         self,
     ) -> None:
@@ -860,7 +912,7 @@ class LakeShore372ABackendTests(unittest.TestCase):
 
         unsafe = deepcopy(settings)
         unsafe["pause_seconds"] = 200
-        unsafe["dwell_seconds"] = 200
+        unsafe["filter_settle_seconds"] = 200
         state.identity = "LSCI,MODEL372,1,1"
         with self.assertRaises(ModuleError) as duration:
             backend.configure(unsafe, context)
@@ -1160,6 +1212,8 @@ class LakeShore372AFrontendTests(unittest.TestCase):
         frontend.show_status({"Connection": "Disconnected"})
 
         self.assertEqual(frontend.dump(), settings)
+        self.assertNotIn("dwell_seconds", frontend.dump())
+        self.assertFalse(hasattr(frontend, "dwell_seconds"))
         self.assertGreaterEqual(
             frontend.resource.count(),
             2,

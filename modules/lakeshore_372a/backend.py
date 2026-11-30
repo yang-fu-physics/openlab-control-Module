@@ -53,7 +53,7 @@ class LakeShore372ABackend:
     2. ``SCAN channel,0`` 切换到物理输入并读回确认；
     3. 解除该通道分流，等待 Change Pause；
     4. 获取第一份核心温场快照；
-    5. 等待 Scan Dwell，再获取时间戳更新的第二份快照；
+    5. 等待 Filter Settle，再获取时间戳更新的第二份快照；
     6. 读取电阻、正交分量、功率和 8 位读数状态，计算相角/电流；
     7. 写一行只含该 R 槽位的数据，并按配置或异常路径恢复分流。
 
@@ -348,11 +348,11 @@ class LakeShore372ABackend:
                 api,
                 float(settings["pause_seconds"]),
             )
-            # 第一份温场快照位于 Change Pause 之后、Dwell 之前。
+            # 第一份温场快照位于 Change Pause 之后、Filter Settle 之前。
             first = api.instruments()
             self._waiter(
                 api,
-                float(settings["dwell_seconds"]),
+                float(settings["filter_settle_seconds"]),
             )
             second = api.instruments()
             # 平均函数还会要求第二份 temperature/field 时间戳严格更新，避免把同一份
@@ -964,7 +964,7 @@ class LakeShore372ABackend:
             instrument.inset_command(
                 input_channel,
                 enabled=enabled,
-                dwell_seconds=settings["dwell_seconds"],
+                settle_seconds=settings["filter_settle_seconds"],
                 pause_seconds=settings["pause_seconds"],
             ),
             api,
@@ -973,7 +973,7 @@ class LakeShore372ABackend:
             instrument.inset_query(input_channel),
             (
                 1 if enabled else 0,
-                int(settings["dwell_seconds"]),
+                int(settings["filter_settle_seconds"]),
                 int(settings["pause_seconds"]),
                 0,
                 2,
@@ -1298,7 +1298,7 @@ class LakeShore372ABackend:
         first: Mapping[str, Mapping[str, Any]],
         second: Mapping[str, Mapping[str, Any]],
     ) -> tuple[float | None, float | None]:
-        """从 Dwell 前后两份核心快照计算主温度(K)和主磁场(Oe)算术平均。
+        """从 Filter Settle 前后两份核心快照计算主温度(K)和主磁场(Oe)算术平均。
 
         若系统配置中未配备温度或磁场仪表，对应列返回 ``None``；已配置的仪表则要求
         第二份快照使用与第一份相同的仪表 ID，且时间戳严格增加。
@@ -1427,7 +1427,7 @@ class LakeShore372ABackend:
         instrument_id: str,
         kind: str,
     ) -> tuple[str, float, str, float]:
-        """从第二份系统快照提取同一仪表，禁止在 Dwell 中途切换数据来源。"""
+        """从第二份系统快照提取同一仪表，禁止在 Filter Settle 中途切换数据来源。"""
 
         values = system.get(instrument_id)
         if values is None:
@@ -1495,7 +1495,7 @@ class LakeShore372ABackend:
         if second[3] <= first[3]:
             raise ModuleError(
                 f"OpenLab system snapshot for {first[0]} "
-                "did not advance between pause and dwell "
+                "did not advance between pause and filter-settle "
                 "samples",
                 "LS372_SYSTEM_SNAPSHOT_NOT_FRESH",
                 first[0],
@@ -1705,7 +1705,7 @@ class LakeShore372ABackend:
         校验；R1-R4 的物理输入必须互不重复且至少启用一个。只有 Apply 会把
         ``validate_enabled_compatibility`` 设为 True，并对 Enabled 槽位执行
         Figure 1-16 的交叉量程校验；Enable 和 Test Connection 必须允许旧设置
-        先打开窗口供用户检查。最后把 Pause、Dwell、I/O 重试的保守时间预算与核心
+        先打开窗口供用户检查。最后把 Pause、Filter Settle、I/O 重试的保守时间预算与核心
         单次操作总超时关联，避免已知必超时的配置进入 Apply。
         """
 
@@ -1746,12 +1746,6 @@ class LakeShore372ABackend:
             3,
             200,
             "pause_seconds",
-        )
-        result["dwell_seconds"] = cls._integer(
-            result["dwell_seconds"],
-            1,
-            200,
-            "dwell_seconds",
         )
         result["filter_enabled"] = cls._boolean(
             result["filter_enabled"],
@@ -1916,7 +1910,7 @@ class LakeShore372ABackend:
     ) -> float:
         """保守估计一次 Measure 的总耗时，用于 Apply 前的超时安全检查。
 
-        每个通道包含 Pause+Dwell 和约一秒命令开销，再加一次完整通信重试预算及固定清理
+        每个通道包含 Pause+Filter Settle 和约一秒命令开销，再加一次完整通信重试预算及固定清理
         余量；这不是进度条的精确预测，而是拒绝明显不可能在总截止时间内完成的配置。
         """
 
@@ -1930,7 +1924,7 @@ class LakeShore372ABackend:
             enabled
             * (
                 float(settings["pause_seconds"])
-                + float(settings["dwell_seconds"])
+                + float(settings["filter_settle_seconds"])
                 + 1.0
             )
             + float(settings["io_timeout_seconds"])
@@ -1950,7 +1944,7 @@ class LakeShore372ABackend:
         # 最慢的一个槽位；状态页仍继续显示完整 T Measure 的总估算时间。
         estimate = (
             float(settings["pause_seconds"])
-            + float(settings["dwell_seconds"])
+            + float(settings["filter_settle_seconds"])
             + 1.0
             + float(settings["io_timeout_seconds"])
             * int(settings["retry_attempts"])
@@ -1965,7 +1959,7 @@ class LakeShore372ABackend:
             raise ModuleError(
                 f"Estimated Measure time {estimate:.1f} s "
                 f"does not fit the core operation timeout "
-                f"{timeout:.1f} s; shorten pause/dwell or "
+                f"{timeout:.1f} s; shorten pause/filter settle or "
                 "increase [modules] "
                 "operation_timeout_seconds and restart",
                 "LS372_MEASURE_TIMEOUT_UNSAFE",

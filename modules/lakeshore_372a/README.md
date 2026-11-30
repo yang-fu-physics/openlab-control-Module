@@ -28,7 +28,7 @@ DAT row. For the current slot, the module:
    selected input;
 3. waits the configured change-pause time;
 4. asks the OpenLab core for a fresh primary temperature/field snapshot;
-5. waits the configured dwell time;
+5. waits the configured filter-settle time;
 6. asks for a second fresh system snapshot and reads `RDGR?`, `QRDG?`,
    `RDGPWR?`, and `RDGST?`;
 7. writes one row for that slot, with the other R/phase/current/status slots
@@ -39,6 +39,14 @@ Temperature is normalized to kelvin and field to oersted before averaging.
 The ordinary OpenLab system columns still contain the live values at row-write
 time; `TemperatureAverage(K)` and `FieldAverage(Oe)` contain the requested
 two-snapshot averages.
+
+The snapshot order is **Change Pause → first snapshot → Filter Settle → second
+snapshot**. The configured Filter Settle duration is used for this measurement
+window even when the instrument filter is disabled. There is no separate Scan
+Dwell setting. The required autoscan dwell field in `INSET` uses the same Filter
+Settle value without adding another wait. `INSET` also configures input enable,
+Change Pause, curve and temperature coefficient. OpenLab selects channels itself
+using `SCAN <channel>,0`, keeping instrument autoscanning off.
 
 `PhaseN` is `atan2(QRDG, RDGR)` in degrees. In current mode, `CurrentN` is the
 configured nominal excitation current. In voltage mode it is estimated from
