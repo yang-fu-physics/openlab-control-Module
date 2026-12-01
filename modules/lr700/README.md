@@ -3,6 +3,97 @@
 This beta module controls one Linear Research LR-700 AC resistance bridge with
 one LR-720-16 sixteen-sensor multiplexer through a VISA GPIB resource.
 
+
+<!-- sequence-guide:start -->
+<a id="sequence-guide"></a>
+## 运行总图与指令分图
+
+总图先定位 A—D 阶段，分图按当前代码列出指令、读回条件、等待和异常去向。图中的参数来自现场配置或本次 Apply；长指令换行只为排版，垂直距离不表示真实耗时。
+
+![运行总图](docs/sequence-overview.svg)
+
+| 入口 | 分图 | 重点 |
+| --- | --- | --- |
+| A | [连接与配置](#sequence-a) | GPIB 同步回读、公共设置和生成 trace |
+| B | [序列与运行期指令](#sequence-b) | 自动量程、Set Current 与 10x 分支 |
+| C | [单槽位测量](#sequence-c) | 量程稳定核对、两份快照和 R/X 读取 |
+| D | [最低激励与关闭](#sequence-d) | 按当前量程选择最小合法激励，并确认 |
+
+### 时间与连接边界
+
+| 类型 | 当前值或来源 | 检查含义 |
+| --- | --- | --- |
+| 固定查询延迟 | query_delay=0.1 s | GET 查询和非 GET 写后 EOI 回读均使用此延迟；仅 LR-700 会话。 |
+| 固定恢复等待 | 5.0 s | 丢弃故障会话之后、重新打开之前等待；普通写结果不确定不重放。 |
+| 配置等待 | switch_settle_seconds，默认 9.0 s | 固定档完整等待；自动档按 1/4 与 3/4 分段并核对 GET 6。 |
+| 配置等待 | dwell_seconds，默认 1.0 s | 第一和第二份即时温场快照之间等待。 |
+| I/O 超时 | io_timeout_seconds，默认 3.0 s | 纳入有界恢复与安全收尾预算。 |
+
+LR-700 没有零激励 Off；安全态是当前量程允许的最低激励档 ×5%。正常活动 Run 内，硬件自动量程、公共配置的固定档、软件低阻扩展及 10x 均可按代码条件保留当前激励；旧式固定配置和故障路径恢复最低激励，run_end/close 也恢复最低激励。自动量程 trace 由当前电流上限计算，不能画成固定出厂 trace。
+
+除明确标出的等待外，不假定驱动存在统一命令间隔；未增加 sleep 不表示 I/O 耗时为零。
+
+<a id="sequence-a"></a>
+### A：连接与配置
+
+![A：连接与配置](docs/sequence-a.svg)
+
+GPIB 同步回读、公共设置和生成 trace。
+
+- **A01 · Enable / Apply**：本机身份通过 GET 6 协议而非虚构 *IDN?；四槽位映射唯一 S1–S16。
+- **A02 · 写入规则与公共配置**：GET 6 不返回 U 表，不能虚构 trace 回读。写入返回非空/超时均按不确定处理，不重放。
+- **A03 · 固定档切换原则**：以代码 range_transition_commands 和限流校验为准，不能把 RANGE 与 SELECT 固定成一种顺序。
+
+<a id="sequence-b"></a>
+### B：序列与运行期指令
+
+![B：序列与运行期指令](docs/sequence-b.svg)
+
+自动量程、Set Current 与 10x 分支。
+
+- **B01 · run_start**：软件低阻扩展不直接开启硬件 AUTORANGE；是否启用由当前槽位解析结果决定。
+- **B02 · Set Current（可选）**：不得超过已 Apply 上限；先完整校验再触碰硬件，不改保存的设置文件。
+- **B03 · x10_on 首次捕获（可选）**：先清 RSET/XSET 再开始当前通道自动量程；部分捕获失败不启用半套参考，恢复 MODE 0 和最低激励。
+- **B04 · 10x 中切槽或退出**：切槽恢复各自参考，不在每次测量重新捕获。x10_off 清除运行期参考缓存但保留仪表 RSET，正常设置在下一次 Measure 恢复。
+
+<a id="sequence-c"></a>
+### C：单槽位测量
+
+![C：单槽位测量](docs/sequence-c.svg)
+
+量程稳定核对、两份快照和 R/X 读取。
+
+- **C01 · 准备当前传感器**：完整配置依 A 的量程切换规则执行 MODE / SELECT / RANGE / EXCITATION / FILTER / VAREXC。软件低阻扩展由 5%/90% 迟滞更新下一轮缓存，不补测当前行。
+- **C02 · 建立时间与快照**：自动档中途换档则重等完整一轮并刷新快照，不把切换中的样本当作稳定数据。
+- **C03 · 前后设置夹住读数**：核对传感器、设置及自动档稳定性；超限或无效数据按状态 Warning，通信/安全错误另行终止。
+- **C04 · 当前槽位返回与收尾**：一般故障强制安全恢复；自动档连续不稳定为有界重试后的 Warning。run_end/close 仍恢复最低激励，无法确认则 Error。
+
+<a id="sequence-d"></a>
+### D：最低激励与关闭
+
+![D：最低激励与关闭](docs/sequence-d.svg)
+
+按当前量程选择最小合法激励，并确认。
+
+- **D01 · 严格安全态**：0–7 档最低 EXCITATION 0；8 档为 2，9 档为 4。量程刚好改变时按新档再确认一次。
+- **D02 · Run 结束 / Stop / Error**：没有物理 Off，不可写成“输出已经关闭”；读取/安全恢复只对真实通信故障有界重连。
+- **D03 · 故障恢复与释放**：命令明确拒绝或无效回包不重连；写结果不确定不重复原命令。恢复次数和预算受限。
+
+### 代码与离线核对
+
+协议与流程来源：[backend.py](backend.py)、[lr700.py](lr700.py)、[constants.py](constants.py)。
+
+对应测试：[test_lr700.py](../../tests/test_lr700.py)。现有断言示例：
+
+- `test_independent_current_over_limit_is_rejected_before_connection`
+- `test_apply_generates_trace_once_and_switch_same_range_only_selects`
+- `test_x10_command_metadata_and_sequence_round_trip`
+- `test_x10_partial_capture_failure_does_not_activate_partial_cache`
+
+2026-12-02，以本仓库 `main` 的 `1c69e3e` 和配套核心 `9748c93` 核对；module 仓库全套离线测试 **229 项通过**。这是全仓库的代码/假通讯验证结果，不是本型号的实机认证，也不是每条现场指令已验证的承诺。
+
+<!-- sequence-guide:end -->
+
 ## Framework dependencies
 
 PyVISA is supplied by OpenLab Control and is not repeated in the manifest. All modules use the

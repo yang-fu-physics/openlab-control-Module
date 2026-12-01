@@ -4,6 +4,89 @@ Beta 版本。用于两路电压的同步参考测量，默认读取每个通道
 `1f` 和 `2f`；典型接法是 **A 接纵向电压，B 接横向霍尔电压**。两通道分别取
 快照，同一谐波的 X/Y/R/θ 来自同一条 `SNAPD?`；A/B 及不同谐波之间不是原子采样。
 
+
+<!-- sequence-guide:start -->
+<a id="sequence-guide"></a>
+## 运行总图与指令分图
+
+总图先定位 A—D 阶段，分图按当前代码列出指令、读回条件、等待和异常去向。图中的参数来自现场配置或本次 Apply；长指令换行只为排版，垂直距离不表示真实耗时。
+
+![运行总图](docs/sequence-overview.svg)
+
+| 入口 | 分图 | 重点 |
+| --- | --- | --- |
+| A | [连接与配置](#sequence-a) | 连接、归零与通道级设置的写后回读 |
+| B | [序列与自动量程](#sequence-b) | 软件搜索与本机激励扫描的独立分支 |
+| C | [双通道谐波测量](#sequence-c) | 顺序快照、状态与导出量 |
+| D | [归零与释放](#sequence-d) | 仅对受控的本机 Sine Out 请求安全归零 |
+
+### 时间与连接边界
+
+| 类型 | 当前值或来源 | 检查含义 |
+| --- | --- | --- |
+| 固定等待 | 每次 setting() 写后 0.1 s | 随后查询同一字段并比较，不能省略或当作滤波建立时间。 |
+| 滤波等待 | 时间常数 × 5/7/9/10 | Auto Range 分别对应 6/12/18/24 dB/oct，每次改量程/DR 后重新等待。 |
+| 配置等待 | Scan Voltage 的 settle_seconds | 改变本机激励后等待；Auto Range 不使用旧 settle 参数。 |
+| I/O 超时 | io_timeout，默认 0.5 s | 0.1–1.0 s；Auto Range 另按 api.timeout 预留收尾和 I/O 预算。 |
+
+6221 AC 与本模块各自独立，不互开连接。A/B 和不同谐波按顺序查询，不是原子同时采样。External 模式不写 Sine Out；Sine Out 模式只控制选定的一路。
+
+除明确标出的等待外，不假定驱动存在统一命令间隔；未增加 sleep 不表示 I/O 耗时为零。
+
+<a id="sequence-a"></a>
+### A：连接与配置
+
+![A：连接与配置](docs/sequence-a.svg)
+
+连接、归零与通道级设置的写后回读。
+
+- **A01 · Apply**：身份须包含 OE1022D，External 模式不改变任一 Sine Out。
+- **A02 · A 然后 B 的设置**：每个设置均为 W → 固定 0.1 s → 对应 Q 并比较；B 可选择内部共享 A 参考。
+
+<a id="sequence-b"></a>
+### B：序列与自动量程
+
+![B：序列与自动量程](docs/sequence-b.svg)
+
+软件搜索与本机激励扫描的独立分支。
+
+- **B01 · run_start / 电压扫描**：每个 setting 都带 0.1 s 和回读；零电压点走 D 归零。
+- **B02 · SEQ Auto Range**：目标 20%–80%，接近 55%；最多十轮、连续两次合格。SEQ 走软件搜索，不调用 AGAND / ARSVD。
+- **B03 · DR 优化与结果**：未收敛 Warning 保留实际档位并继续；失锁、输入过载、通信错误或预算不足为 Error，不能缩短等待冒充成功。
+
+<a id="sequence-c"></a>
+### C：双通道谐波测量
+
+![C：双通道谐波测量](docs/sequence-c.svg)
+
+顺序快照、状态与导出量。
+
+- **C01 · 每通道状态**：成功 Auto Range 后发生改档或过载/失锁为 Error；未成功固定量程时按状态 Warning。
+- **C02 · 每路主、次谐波**：同一 SNAPD 回包内的分量来自同一次快照；跨回包并非同时，阶数变化保留原始量但抑制不适用导出值。
+- **C03 · 一行返回**：Measure 不自行执行 Auto Range；External 模式没有本机电流源读写。
+
+<a id="sequence-d"></a>
+### D：归零与释放
+
+![D：归零与释放](docs/sequence-d.svg)
+
+仅对受控的本机 Sine Out 请求安全归零。
+
+- **D01 · Sine Out 模式**：先设置 inactive DC 电平，再切到 DC，避免沿用旧直流偏置；未控制的另一输出不改写。
+- **D02 · External / run_end / close**：零电平未确认则报告 SAFE_STATE_UNCONFIRMED；释放句柄不能证明硬件已经归零。
+
+### 代码与离线核对
+
+协议与流程来源：[backend.py](backend.py)、[oe1022d.py](oe1022d.py)、[visa.py](visa.py)。
+
+对应测试：[test_oe1022d_lockin.py](../../tests/test_oe1022d_lockin.py)。现有断言示例：
+
+- `test_failed_and_cancelled_source_operations_go_safe`
+
+2026-12-02，以本仓库 `main` 的 `1c69e3e` 和配套核心 `9748c93` 核对；module 仓库全套离线测试 **229 项通过**。这是全仓库的代码/假通讯验证结果，不是本型号的实机认证，也不是每条现场指令已验证的承诺。
+
+<!-- sequence-guide:end -->
+
 ## 接线和配置
 
 - **外部源**：选择 External reference。若使用 [6221 AC 模块](../keithley_6221_ac/README.md)，

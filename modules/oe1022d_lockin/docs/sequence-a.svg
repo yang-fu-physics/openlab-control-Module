@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="583" viewBox="0 0 1040 583" role="img" aria-labelledby="title desc">
+<title id="title">A · OE1022D Lock-in · 连接与配置</title><desc id="desc">测量模块 · 连接、归零与通道级设置的写后回读。只描述当前实现；图中距离不代表时间，分支按条件执行。图 A 到 D 对应 README 的分图。</desc>
+<defs><style>
+text { font-family:'Microsoft YaHei','Segoe UI',sans-serif; fill:#1E293B; }
+.title { font-size:18px; font-weight:600; fill:#0F172A; }
+.small { font-size:12px; fill:#64748B; }
+.head { font-size:13px; font-weight:600; fill:#0F172A; }
+.code { font-family:Consolas,'Microsoft YaHei',monospace; font-size:12px; fill:#1E293B; }
+.note { font-size:12px; fill:#475569; }
+.fixed { fill:#0F766E; } .config { fill:#1D4ED8; } .timeout { fill:#92400E; }
+</style>
+<marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#D97706"/></marker>
+<marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#2563EB"/></marker>
+</defs>
+<rect x="1" y="1" width="1038" height="581" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+<text x="28" y="34" class="title">A · OE1022D Lock-in · 连接与配置</text>
+<text x="28" y="59" class="small">测量模块 · 连接、归零与通道级设置的写后回读</text>
+<text x="28" y="80" class="small">W=写入，Q=查询并读取；长指令换行仅为排版。块内自上而下执行，条件分支只执行匹配的一支。</text>
+<rect x="55" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="165" y="123" text-anchor="middle" class="head">主框架 / 调度与事件</text>
+<text x="165" y="141" text-anchor="middle" class="small">界面不直接持有硬件连接</text>
+<rect x="400" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-dasharray="5 3"/>
+<text x="510" y="123" text-anchor="middle" class="head">模块后端</text>
+<text x="510" y="141" text-anchor="middle" class="small">独立子进程 · 同一实例请求串行</text>
+<rect x="720" y="101" width="295" height="49" rx="10" fill="#FFFFFF" stroke="#FCD34D"/>
+<text x="867" y="123" text-anchor="middle" class="head">OE1022D A/B / 可选本机 Sine Out</text>
+<text x="867" y="141" text-anchor="middle" class="small">只交换本驱动所需的通信与状态</text>
+<line x1="165" y1="151" x2="165" y2="517" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="510" y1="151" x2="510" y2="517" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="870" y1="151" x2="870" y2="517" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="35" y="191" class="head">A01 · Apply</text>
+<text x="522" y="213" class="code">Enable：不连接 / 不 Apply</text>
+<text x="522" y="231" class="code">释放旧连接；Q *IDND?</text>
+<text x="522" y="249" class="code">Sine Out 模式先执行 D 归零</text>
+<line x1="515" y1="260" x2="865" y2="260" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="283" class="note">身份须包含 OE1022D，External 模式不改变任一 Sine Out。</text>
+<text x="35" y="328" class="head">A02 · A 然后 B 的设置</text>
+<text x="522" y="350" class="code">FMODD &lt;ch&gt;,&lt;reference&gt;</text>
+<text x="522" y="368" class="code">外参 RSLPD；内参 FREQD</text>
+<text x="522" y="386" class="code">依次 ISRCD、IGNDD、ICPLD、ILIND</text>
+<text x="522" y="404" class="code">RMODD、SENSD、OFLTD、OFSLD、SYNCD</text>
+<text x="522" y="422" class="code">PHASD；HARMD &lt;ch&gt;,1,&lt;primary&gt;</text>
+<text x="522" y="440" class="code">HARMD &lt;ch&gt;,2,&lt;secondary&gt;</text>
+<line x1="515" y1="451" x2="865" y2="451" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="474" class="note">每个设置均为 W → 固定 0.1 s → 对应 Q 并比较；B 可选择内部共享 A 参考。</text>
+<line x1="28" y1="534" x2="1012" y2="534" stroke="#E2E8F0"/>
+<text x="28" y="554" class="small">按代码核对：2026-12-02。固定等待、配置等待与 I/O 超时分别标注；不把无额外 sleep 当作零耗时。</text>
+<text x="28" y="571" class="small">此图与对应 README / 源码共同阅读；离线测试不能确认实际接线、真实建立时间或物理输出已安全。</text></svg>

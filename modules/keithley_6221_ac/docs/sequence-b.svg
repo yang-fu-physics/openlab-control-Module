@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="846" viewBox="0 0 1040 846" role="img" aria-labelledby="title desc">
+<title id="title">B · Keithley 6221 AC · 序列与源扫描</title><desc id="desc">测量模块 · 启动确认、波形建立、斜坡和频率更新。只描述当前实现；图中距离不代表时间，分支按条件执行。图 A 到 D 对应 README 的分图。</desc>
+<defs><style>
+text { font-family:'Microsoft YaHei','Segoe UI',sans-serif; fill:#1E293B; }
+.title { font-size:18px; font-weight:600; fill:#0F172A; }
+.small { font-size:12px; fill:#64748B; }
+.head { font-size:13px; font-weight:600; fill:#0F172A; }
+.code { font-family:Consolas,'Microsoft YaHei',monospace; font-size:12px; fill:#1E293B; }
+.note { font-size:12px; fill:#475569; }
+.fixed { fill:#0F766E; } .config { fill:#1D4ED8; } .timeout { fill:#92400E; }
+</style>
+<marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#D97706"/></marker>
+<marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#2563EB"/></marker>
+</defs>
+<rect x="1" y="1" width="1038" height="844" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+<text x="28" y="34" class="title">B · Keithley 6221 AC · 序列与源扫描</text>
+<text x="28" y="59" class="small">测量模块 · 启动确认、波形建立、斜坡和频率更新</text>
+<text x="28" y="80" class="small">W=写入，Q=查询并读取；长指令换行仅为排版。块内自上而下执行，条件分支只执行匹配的一支。</text>
+<rect x="55" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="165" y="123" text-anchor="middle" class="head">主框架 / 调度与事件</text>
+<text x="165" y="141" text-anchor="middle" class="small">界面不直接持有硬件连接</text>
+<rect x="400" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-dasharray="5 3"/>
+<text x="510" y="123" text-anchor="middle" class="head">模块后端</text>
+<text x="510" y="141" text-anchor="middle" class="small">独立子进程 · 同一实例请求串行</text>
+<rect x="720" y="101" width="295" height="49" rx="10" fill="#FFFFFF" stroke="#FCD34D"/>
+<text x="867" y="123" text-anchor="middle" class="head">6221 正弦源 / Phase Marker</text>
+<text x="867" y="141" text-anchor="middle" class="small">只交换本驱动所需的通信与状态</text>
+<line x1="165" y1="151" x2="165" y2="780" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="510" y1="151" x2="510" y2="780" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="870" y1="151" x2="870" y2="780" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="35" y="191" class="head">B01 · run_start</text>
+<text x="522" y="213" class="code">要求 Apply 成功</text>
+<text x="522" y="231" class="code">Q OUTP? 必须 0</text>
+<text x="522" y="249" class="code">标记 active，清除截短降幅 Warning</text>
+<line x1="515" y1="260" x2="865" y2="260" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="283" class="note">本阶段不打开输出。</text>
+<text x="35" y="328" class="head">B02 · 首个非零电流点</text>
+<text x="522" y="350" class="code">核对 OUTP?=0</text>
+<text x="522" y="368" class="code">SOUR:CURR:RANG &lt;fixed_range&gt; + 回读</text>
+<text x="522" y="386" class="code">SOUR:CURR:COMP &lt;Vlimit&gt; + 回读</text>
+<text x="522" y="404" class="code">依次 SOUR:WAVE:FUNC SIN、OFFS 0</text>
+<text x="522" y="422" class="code">RANG FIX、DUR:TIME INF、EXTR 0</text>
+<text x="522" y="440" class="code">FREQ &lt;Hz&gt;、AMPL &lt;minimum_peak&gt;</text>
+<text x="522" y="458" class="code">PMAR &lt;0|180&gt;、PMAR:OLIN &lt;line&gt;</text>
+<text x="522" y="476" class="code">PMAR:STAT 1；有要求的字段逐项回读</text>
+<text x="522" y="494" class="code">W SOUR:WAVE:ARM → checkpoint</text>
+<text x="522" y="512" class="code">W SOUR:WAVE:INIT → Q OUTP?=1</text>
+<line x1="515" y1="523" x2="865" y2="523" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="546" class="note">每项均带 SOUR:WAVE: 前缀。这里没有 Delta 模式的固定 3 秒 ARM 等待，不能照搬 Delta 图。</text>
+<text x="35" y="591" class="head">B03 · 电流 / 频率点更新</text>
+<text x="522" y="613" class="code config">[配置等待] 每个步进前 ramp_interval</text>
+<text x="522" y="631" class="code">W SOUR:WAVE:AMPL &lt;RMS×sqrt(2)&gt;</text>
+<text x="522" y="649" class="code">Q SOUR:WAVE:AMPL? → Q OUTP?</text>
+<text x="522" y="667" class="code">换符号：先降到最小幅度，再改 PMAR</text>
+<text x="522" y="685" class="code">改频：FREQ 写入 / 回读 / OUTP?</text>
+<text x="522" y="703" class="code config">[配置等待] settle_seconds</text>
+<line x1="515" y1="714" x2="865" y2="714" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="737" class="note">新频率在原幅度下更新，不随意 Abort。扫描前按步数和 I/O 上限验证总预算。</text>
+<line x1="28" y1="797" x2="1012" y2="797" stroke="#E2E8F0"/>
+<text x="28" y="817" class="small">按代码核对：2026-12-02。固定等待、配置等待与 I/O 超时分别标注；不把无额外 sleep 当作零耗时。</text>
+<text x="28" y="834" class="small">此图与对应 README / 源码共同阅读；离线测试不能确认实际接线、真实建立时间或物理输出已安全。</text></svg>

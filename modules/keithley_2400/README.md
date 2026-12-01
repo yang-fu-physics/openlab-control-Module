@@ -10,6 +10,92 @@
 尚未用真实 2400、GPIB 控制器和样品验证，因此版本保持 `0.1.0b3`。自动化测试只验证
 协议状态机、异常路径和资源释放，不是仪表或接线的安全认证。
 
+
+<!-- sequence-guide:start -->
+<a id="sequence-guide"></a>
+## 运行总图与指令分图
+
+总图先定位 A—D 阶段，分图按当前代码列出指令、读回条件、等待和异常去向。图中的参数来自现场配置或本次 Apply；长指令换行只为排版，垂直距离不表示真实耗时。
+
+![运行总图](docs/sequence-overview.svg)
+
+| 入口 | 分图 | 重点 |
+| --- | --- | --- |
+| A | [连接与配置](#sequence-a) | Apply 连接、识别、建立关闭基线并写入及回读设置 |
+| B | [序列准备](#sequence-b) | run_start 核对配置和偏置状态 |
+| C | [单次测量](#sequence-c) | 设置核对 → 开输出 → 等待 → 读取 → 行边界处理 |
+| D | [结束与关闭](#sequence-d) | run_end 按配置确认；异常与 close 请求关闭 |
+
+### 时间与连接边界
+
+| 类型 | 当前值或来源 | 检查含义 |
+| --- | --- | --- |
+| 配置等待 | settle_seconds，默认 0.2 s | 打开所需输出并回读后、正式取数前等待；不是命令之间的统一间隔。 |
+| I/O 超时 | io_timeout_seconds，默认 3.0 s | 每次通信的等待上限；Apply 会检查调用预算。 |
+| 仪表参数 | nplc | 积分参数；与电网频率有关，不能直接当作软件 sleep。 |
+
+行间关闭和序列结束关闭是两个独立开关，默认均开启。关闭任一开关后仍需回读确认输出；异常和 Disable 走关闭路径。run_end 的保留分支按设置及状态执行，不能把 Stop 一概画成无条件断电。
+
+除明确标出的等待外，不假定驱动存在统一命令间隔；未增加 sleep 不表示 I/O 耗时为零。
+
+<a id="sequence-a"></a>
+### A：连接与配置
+
+![A：连接与配置](docs/sequence-a.svg)
+
+Apply 连接、识别、建立关闭基线并写入及回读设置。
+
+- **A01 · Enable 与 Apply**：型号必须明确为 2400。重新 Apply 先关闭旧输出并释放旧会话；不发送 *RST。
+- **A02 · 测量与源配置**：电流源与电压源分支互斥；图中缩写字段均属于 SOUR: 或 SENS:，完整构造见 keithley_2400.configuration_commands。
+- **A03 · 积分与返回格式**：设置完成后依次回读源模式、源值、compliance、并发测量、功能列表、两路 NPLC、远端感测和数据列。
+- **A04 · Apply 结束**：输出必须为 OFF、错误码为 0，才能将 desired_settings 提升为 applied_settings。
+
+<a id="sequence-b"></a>
+### B：序列准备
+
+![B：序列准备](docs/sequence-b.svg)
+
+run_start 核对配置和偏置状态。
+
+- **B01 · 已应用配置**：默认先执行 D 的关闭确认；允许跨序列保留时先只读状态，避免制造不必要的断电。
+- **B02 · 核对配置**：只有实际设置仍与 Apply 一致，才标记 sequence_active；2614B 还要求未启用通道保持关闭。
+
+<a id="sequence-c"></a>
+### C：单次测量
+
+![C：单次测量](docs/sequence-c.svg)
+
+设置核对 → 开输出 → 等待 → 读取 → 行边界处理。
+
+- **C01 · 取数前**：输出必须回读 ON；等完设定的建立时间后才读数。
+- **C02 · 数据读取**：compliance 查询按源模式选其一，READ? 返回 VOLT,CURR；本取数路径不额外查询 SYST:ERR?。
+- **C03 · 行边界与返回**：先完成输出状态确认，再返回当前槽位的一行；通信或安全状态错误终止序列。
+
+<a id="sequence-d"></a>
+### D：结束与关闭
+
+![D：结束与关闭](docs/sequence-d.svg)
+
+run_end 按配置确认；异常与 close 请求关闭。
+
+- **D01 · run_end**：completed/stopped/error 均进入此事件；保留与否由 output_off_at_sequence_end 决定，不能跳过状态确认。
+- **D02 · 异常与 Disable**：关闭未确认时报告 SAFE_STATE_UNCONFIRMED，不能把回收进程当作物理输出关闭。
+
+### 代码与离线核对
+
+协议与流程来源：[backend.py](backend.py)、[keithley_2400.py](keithley_2400.py)、[constants.py](constants.py)。
+
+对应测试：[test_keithley_2400.py](../../tests/test_keithley_2400.py)。现有断言示例：
+
+- `test_open_reads_registry_without_opening_transport`
+- `test_apply_constant_current_four_wire_reads_back_and_stays_off`
+- `test_output_can_remain_on_after_sequence_end_until_disable`
+- `test_measurement_io_failure_that_cannot_safe_off_is_fatal`
+
+2026-12-02，以本仓库 `main` 的 `1c69e3e` 和配套核心 `9748c93` 核对；module 仓库全套离线测试 **229 项通过**。这是全仓库的代码/假通讯验证结果，不是本型号的实机认证，也不是每条现场指令已验证的承诺。
+
+<!-- sequence-guide:end -->
+
 ## 接线
 
 2-wire 使用 `INPUT/OUTPUT HI` 与 `INPUT/OUTPUT LO`。4-wire 还必须把

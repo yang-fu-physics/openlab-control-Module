@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="983" viewBox="0 0 1040 983" role="img" aria-labelledby="title desc">
+<title id="title">A · Keithley 2400 · 连接与配置</title><desc id="desc">测量模块 · Apply 连接、识别、建立关闭基线并写入及回读设置。只描述当前实现；图中距离不代表时间，分支按条件执行。图 A 到 D 对应 README 的分图。</desc>
+<defs><style>
+text { font-family:'Microsoft YaHei','Segoe UI',sans-serif; fill:#1E293B; }
+.title { font-size:18px; font-weight:600; fill:#0F172A; }
+.small { font-size:12px; fill:#64748B; }
+.head { font-size:13px; font-weight:600; fill:#0F172A; }
+.code { font-family:Consolas,'Microsoft YaHei',monospace; font-size:12px; fill:#1E293B; }
+.note { font-size:12px; fill:#475569; }
+.fixed { fill:#0F766E; } .config { fill:#1D4ED8; } .timeout { fill:#92400E; }
+</style>
+<marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#D97706"/></marker>
+<marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#2563EB"/></marker>
+</defs>
+<rect x="1" y="1" width="1038" height="981" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+<text x="28" y="34" class="title">A · Keithley 2400 · 连接与配置</text>
+<text x="28" y="59" class="small">测量模块 · Apply 连接、识别、建立关闭基线并写入及回读设置</text>
+<text x="28" y="80" class="small">W=写入，Q=查询并读取；长指令换行仅为排版。块内自上而下执行，条件分支只执行匹配的一支。</text>
+<rect x="55" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="165" y="123" text-anchor="middle" class="head">主框架 / 调度与事件</text>
+<text x="165" y="141" text-anchor="middle" class="small">界面不直接持有硬件连接</text>
+<rect x="400" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-dasharray="5 3"/>
+<text x="510" y="123" text-anchor="middle" class="head">模块后端</text>
+<text x="510" y="141" text-anchor="middle" class="small">独立子进程 · 同一实例请求串行</text>
+<rect x="720" y="101" width="295" height="49" rx="10" fill="#FFFFFF" stroke="#FCD34D"/>
+<text x="867" y="123" text-anchor="middle" class="head">Keithley 2400</text>
+<text x="867" y="141" text-anchor="middle" class="small">只交换本驱动所需的通信与状态</text>
+<line x1="165" y1="151" x2="165" y2="917" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="510" y1="151" x2="510" y2="917" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="870" y1="151" x2="870" y2="917" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="35" y="191" class="head">A01 · Enable 与 Apply</text>
+<text x="522" y="213" class="code">open(api)：仅初始化 / 资源快照</text>
+<text x="522" y="231" class="code">configure：连接后 Q *IDN?</text>
+<text x="522" y="249" class="code">W OUTP OFF → Q OUTP?</text>
+<text x="522" y="267" class="code">W *CLS</text>
+<line x1="515" y1="278" x2="865" y2="278" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="301" class="note">型号必须明确为 2400。重新 Apply 先关闭旧输出并释放旧会话；不发送 *RST。</text>
+<text x="35" y="346" class="head">A02 · 测量与源配置</text>
+<text x="522" y="368" class="code">W SENS:FUNC:CONC ON</text>
+<text x="522" y="386" class="code">W SENS:FUNC:OFF:ALL</text>
+<text x="522" y="404" class="code">W SENS:FUNC:ON &#x27;VOLT:DC&#x27;,&#x27;CURR:DC&#x27;</text>
+<text x="522" y="422" class="code">电流源：SOUR:FUNC CURR / CURR:MODE FIX</text>
+<text x="522" y="440" class="code">CURR:RANG:AUTO ON → CURR:LEV &lt;I&gt;</text>
+<text x="522" y="458" class="code">SENS:VOLT:PROT &lt;Vlimit&gt;</text>
+<text x="522" y="476" class="code">SENS:VOLT:RANG:AUTO ON</text>
+<text x="522" y="494" class="code">电压源分支：FUNC VOLT / VOLT:MODE FIX</text>
+<text x="522" y="512" class="code">VOLT:RANG:AUTO ON → VOLT:LEV &lt;V&gt;</text>
+<text x="522" y="530" class="code">SENS:CURR:PROT &lt;Ilimit&gt;</text>
+<text x="522" y="548" class="code">SENS:CURR:RANG:AUTO ON</text>
+<line x1="515" y1="559" x2="865" y2="559" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="582" class="note">电流源与电压源分支互斥；图中缩写字段均属于 SOUR: 或 SENS:，完整构造见 keithley_2400.configuration_commands。</text>
+<text x="35" y="627" class="head">A03 · 积分与返回格式</text>
+<text x="522" y="649" class="code">W SENS:VOLT:NPLC &lt;nplc&gt;</text>
+<text x="522" y="667" class="code">W SENS:CURR:NPLC &lt;nplc&gt;</text>
+<text x="522" y="685" class="code">W SYST:RSEN &lt;ON|OFF&gt;</text>
+<text x="522" y="703" class="code">W FORM:DATA ASC</text>
+<text x="522" y="721" class="code">W FORM:ELEM VOLT,CURR</text>
+<line x1="515" y1="732" x2="865" y2="732" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="755" class="note">设置完成后依次回读源模式、源值、compliance、并发测量、功能列表、两路 NPLC、远端感测和数据列。</text>
+<text x="35" y="800" class="head">A04 · Apply 结束</text>
+<text x="522" y="822" class="code">W OUTP OFF → Q OUTP?</text>
+<text x="522" y="840" class="code">Q SYST:ERR?</text>
+<line x1="515" y1="851" x2="865" y2="851" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="874" class="note">输出必须为 OFF、错误码为 0，才能将 desired_settings 提升为 applied_settings。</text>
+<line x1="28" y1="934" x2="1012" y2="934" stroke="#E2E8F0"/>
+<text x="28" y="954" class="small">按代码核对：2026-12-02。固定等待、配置等待与 I/O 超时分别标注；不把无额外 sleep 当作零耗时。</text>
+<text x="28" y="971" class="small">此图与对应 README / 源码共同阅读；离线测试不能确认实际接线、真实建立时间或物理输出已安全。</text></svg>

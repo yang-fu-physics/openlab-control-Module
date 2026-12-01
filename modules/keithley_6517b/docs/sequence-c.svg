@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="720" viewBox="0 0 1040 720" role="img" aria-labelledby="title desc">
+<title id="title">C · Keithley 6517B · 单次测量</title><desc id="desc">测量模块 · 设置核对 → 开输出 → 等待 → 读取 → 行边界处理。只描述当前实现；图中距离不代表时间，分支按条件执行。图 A 到 D 对应 README 的分图。</desc>
+<defs><style>
+text { font-family:'Microsoft YaHei','Segoe UI',sans-serif; fill:#1E293B; }
+.title { font-size:18px; font-weight:600; fill:#0F172A; }
+.small { font-size:12px; fill:#64748B; }
+.head { font-size:13px; font-weight:600; fill:#0F172A; }
+.code { font-family:Consolas,'Microsoft YaHei',monospace; font-size:12px; fill:#1E293B; }
+.note { font-size:12px; fill:#475569; }
+.fixed { fill:#0F766E; } .config { fill:#1D4ED8; } .timeout { fill:#92400E; }
+</style>
+<marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#D97706"/></marker>
+<marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#2563EB"/></marker>
+</defs>
+<rect x="1" y="1" width="1038" height="718" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+<text x="28" y="34" class="title">C · Keithley 6517B · 单次测量</text>
+<text x="28" y="59" class="small">测量模块 · 设置核对 → 开输出 → 等待 → 读取 → 行边界处理</text>
+<text x="28" y="80" class="small">W=写入，Q=查询并读取；长指令换行仅为排版。块内自上而下执行，条件分支只执行匹配的一支。</text>
+<rect x="55" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="165" y="123" text-anchor="middle" class="head">主框架 / 调度与事件</text>
+<text x="165" y="141" text-anchor="middle" class="small">界面不直接持有硬件连接</text>
+<rect x="400" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-dasharray="5 3"/>
+<text x="510" y="123" text-anchor="middle" class="head">模块后端</text>
+<text x="510" y="141" text-anchor="middle" class="small">独立子进程 · 同一实例请求串行</text>
+<rect x="720" y="101" width="295" height="49" rx="10" fill="#FFFFFF" stroke="#FCD34D"/>
+<text x="867" y="123" text-anchor="middle" class="head">Keithley 6517B</text>
+<text x="867" y="141" text-anchor="middle" class="small">只交换本驱动所需的通信与状态</text>
+<line x1="165" y1="151" x2="165" y2="654" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="510" y1="151" x2="510" y2="654" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="870" y1="151" x2="870" y2="654" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="35" y="191" class="head">C01 · 最后确认</text>
+<text x="522" y="213" class="code">核对已应用配置</text>
+<text x="522" y="231" class="code">默认要求 Q SYST:ZCH? = ON</text>
+<text x="522" y="249" class="code">W SYST:ZCH OFF → Q SYST:ZCH?</text>
+<text x="522" y="267" class="code">Q SOUR:VOLT:MCON? 必须 ON</text>
+<text x="522" y="285" class="code">Q SOUR:CURR:RLIM:STAT? 必须 OFF</text>
+<line x1="515" y1="296" x2="865" y2="296" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="319" class="note">这两项接线条件在真正打开高压前再次核对。</text>
+<text x="35" y="364" class="head">C02 · 偏置与读数</text>
+<text x="522" y="386" class="code">W OUTP1 ON → Q OUTP1?</text>
+<text x="522" y="404" class="code config">[配置等待] settle_seconds</text>
+<text x="522" y="422" class="code">Q READ?</text>
+<text x="522" y="440" class="code">Q SOUR:CURR:LIM:STAT?</text>
+<line x1="515" y1="451" x2="865" y2="451" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="474" class="note">READ,STAT,VSOUR 允许状态字附在读数字段末尾；按返回电压、电流和 compliance 分类，此处不额外查错误队列。</text>
+<text x="35" y="519" class="head">C03 · 行边界</text>
+<text x="197" y="541" class="code">默认执行 D01–D02</text>
+<text x="197" y="559" class="code">保持时：OUTP1?=ON 且 ZCH?=OFF</text>
+<text x="197" y="577" class="code">正常返回 V/I/R；异常值留空并 Warning</text>
+<line x1="197" y1="588" x2="866" y2="588" stroke="#CBD5E1" stroke-width="1"/>
+<text x="40" y="611" class="note">任何通信或不确定输出状态都转入关闭路径。</text>
+<line x1="28" y1="671" x2="1012" y2="671" stroke="#E2E8F0"/>
+<text x="28" y="691" class="small">按代码核对：2026-12-02。固定等待、配置等待与 I/O 超时分别标注；不把无额外 sleep 当作零耗时。</text>
+<text x="28" y="708" class="small">此图与对应 README / 源码共同阅读；离线测试不能确认实际接线、真实建立时间或物理输出已安全。</text></svg>

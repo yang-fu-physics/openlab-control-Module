@@ -4,6 +4,91 @@ This module controls one Model 372/372A measurement input scanner through a
 VISA GPIB resource. It requires a locally installed VISA implementation such
 as NI-VISA or Keysight VISA.
 
+
+<!-- sequence-guide:start -->
+<a id="sequence-guide"></a>
+## 运行总图与指令分图
+
+总图先定位 A—D 阶段，分图按当前代码列出指令、读回条件、等待和异常去向。图中的参数来自现场配置或本次 Apply；长指令换行只为排版，垂直距离不表示真实耗时。
+
+![运行总图](docs/sequence-overview.svg)
+
+| 入口 | 分图 | 重点 |
+| --- | --- | --- |
+| A | [连接与配置](#sequence-a) | 全部配置按 FILTER → INSET → INTYPE 写后核对 |
+| B | [序列准备](#sequence-b) | Run 开始重新确认全部启用输入分流 |
+| C | [单槽位扫描](#sequence-c) | 切换、两份即时快照和测量读数 |
+| D | [分流与关闭](#sequence-d) | 全部启用通道独立尝试并汇总失败 |
+
+### 时间与连接边界
+
+| 类型 | 当前值或来源 | 检查含义 |
+| --- | --- | --- |
+| 配置等待 | pause_seconds，默认 3 s | 解除当前输入分流后等待，再取第一份即时温场快照。 |
+| 配置等待 | filter_settle_seconds，默认 10 s | 两份温场快照之间等待；即使仪表滤波关闭也执行。 |
+| 仪表参数 | FILTER / INSET 中的 settle/pause | 写入仪表配置，不再叠加额外 Scan Dwell。 |
+| I/O 超时 | io_timeout_seconds，默认 3.0 s | 只对通信故障执行有界恢复；回包/配置/安全错误不靠重连掩盖。 |
+
+四个逻辑槽位映射四个唯一物理输入，一次 measure 只处理当前启用槽位。分流而非虚构 Output OFF 是本模块的安全动作；关闭滤波不等于跳过温场平均窗口。
+
+除明确标出的等待外，不假定驱动存在统一命令间隔；未增加 sleep 不表示 I/O 耗时为零。
+
+<a id="sequence-a"></a>
+### A：连接与配置
+
+![A：连接与配置](docs/sequence-a.svg)
+
+全部配置按 FILTER → INSET → INTYPE 写后核对。
+
+- **A01 · Apply 前置**：只在完整 Apply 成功后记录 applied_settings。
+- **A02 · 四个所选输入逐一配置**：分流位=1；Disabled 槽位仍显式禁用并分流，临时选择兼容量程不改保存值。多行展示的是一条命令的参数。
+
+<a id="sequence-b"></a>
+### B：序列准备
+
+![B：序列准备](docs/sequence-b.svg)
+
+Run 开始重新确认全部启用输入分流。
+
+- **B01 · run_start**：Apply 到 Run 之间可有人改前面板，所以不能只沿用旧的分流结论。
+
+<a id="sequence-c"></a>
+### C：单槽位扫描
+
+![C：单槽位扫描](docs/sequence-c.svg)
+
+切换、两份即时快照和测量读数。
+
+- **C01 · 当前输入事务**：先选通再解除分流；关闭仪表内部 autoscanning，由核心决定槽位次序。
+- **C02 · 两份温场快照**：第二份时间戳必须更新；平均温度归一到 K、磁场归一到 Oe。
+- **C03 · 读取当前物理输入**：依次读取 R、正交分量、功率、状态；相位为 atan2(Q,R)，按激励模式计算电流。
+- **C04 · 分流与稀疏结果**：过量程/compliance 为 Warning；解析或计算失败还执行分流。分流未确认为 Error，不能把读数成功当作事务成功。
+
+<a id="sequence-d"></a>
+### D：分流与关闭
+
+![D：分流与关闭](docs/sequence-d.svg)
+
+全部启用通道独立尝试并汇总失败。
+
+- **D01 · run_end**：一个通道失败仍尝试其余通道；任何未确认分流都使 Run 故障。
+- **D02 · Disable / 部分初始化失败**：close 幂等；无连接时没有真实输出动作。
+
+### 代码与离线核对
+
+协议与流程来源：[backend.py](backend.py)、[lakeshore_372a.py](lakeshore_372a.py)、[constants.py](constants.py)。
+
+对应测试：[test_lakeshore_372a.py](../../tests/test_lakeshore_372a.py)。现有断言示例：
+
+- `test_open_reads_registry_but_does_not_connect_or_apply`
+- `test_apply_measure_four_rows_and_shunt_each_channel`
+- `test_system_snapshots_bracket_filter_settle`
+- `test_disabled_channel_uses_safe_hardware_range_without_changing_saved_value`
+
+2026-12-02，以本仓库 `main` 的 `1c69e3e` 和配套核心 `9748c93` 核对；module 仓库全套离线测试 **229 项通过**。这是全仓库的代码/假通讯验证结果，不是本型号的实机认证，也不是每条现场指令已验证的承诺。
+
+<!-- sequence-guide:end -->
+
 ## Framework dependency status
 
 PyVISA and typing_extensions are shared framework dependencies provided directly

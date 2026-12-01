@@ -11,6 +11,92 @@ Measurement Module。每个通道可独立选择：
 尚未用真实 2614B、GPIB 控制器、双通道接线和联锁测试夹具验证，因此版本保持
 `0.1.0b3`。自动化测试验证 TSP 状态机和异常清理，不是硬件安全认证。
 
+
+<!-- sequence-guide:start -->
+<a id="sequence-guide"></a>
+## 运行总图与指令分图
+
+总图先定位 A—D 阶段，分图按当前代码列出指令、读回条件、等待和异常去向。图中的参数来自现场配置或本次 Apply；长指令换行只为排版，垂直距离不表示真实耗时。
+
+![运行总图](docs/sequence-overview.svg)
+
+| 入口 | 分图 | 重点 |
+| --- | --- | --- |
+| A | [连接与配置](#sequence-a) | Apply 连接、识别、建立关闭基线并写入及回读设置 |
+| B | [序列准备](#sequence-b) | run_start 核对配置和偏置状态 |
+| C | [单次测量](#sequence-c) | 设置核对 → 开输出 → 等待 → 读取 → 行边界处理 |
+| D | [结束与关闭](#sequence-d) | run_end 按配置确认；异常与 close 请求关闭 |
+
+### 时间与连接边界
+
+| 类型 | 当前值或来源 | 检查含义 |
+| --- | --- | --- |
+| 配置等待 | settle_seconds，默认 0.2 s | 打开所需输出并回读后、正式取数前等待；不是命令之间的统一间隔。 |
+| I/O 超时 | io_timeout_seconds，默认 2.0 s | 每次通信的等待上限；Apply 会检查调用预算。 |
+| 仪表参数 | nplc | 积分参数；与电网频率有关，不能直接当作软件 sleep。 |
+
+行间关闭和序列结束关闭是两个独立开关，默认均开启。关闭任一开关后仍需回读确认输出；异常和 Disable 走关闭路径。run_end 的保留分支按设置及状态执行，不能把 Stop 一概画成无条件断电。 两个 SMU 共用一个 worker 和会话；measure() 同时偏置启用通道，按 A→B 取数并合为一行，不把 A/B 展开成两个逻辑槽位。
+
+除明确标出的等待外，不假定驱动存在统一命令间隔；未增加 sleep 不表示 I/O 耗时为零。
+
+<a id="sequence-a"></a>
+### A：连接与配置
+
+![A：连接与配置](docs/sequence-a.svg)
+
+Apply 连接、识别、建立关闭基线并写入及回读设置。
+
+- **A01 · 两通道基线**：s 分别代入 smua、smub。两通道都要关闭；HIGH_Z 也分别验证。
+- **A02 · 每个启用通道的 TSP 配置**：上述字段均以 s. 为前缀，枚举值也使用 s.；真实逐条 TSP 字符串见 configuration_commands。
+- **A03 · 逐项核对**：只有所有启用通道通过设置回读，才接受本次 Apply。
+
+<a id="sequence-b"></a>
+### B：序列准备
+
+![B：序列准备](docs/sequence-b.svg)
+
+run_start 核对配置和偏置状态。
+
+- **B01 · 已应用配置**：默认先执行 D 的关闭确认；允许跨序列保留时先只读状态，避免制造不必要的断电。
+- **B02 · 核对配置**：只有实际设置仍与 Apply 一致，才标记 sequence_active；2614B 还要求未启用通道保持关闭。
+
+<a id="sequence-c"></a>
+### C：单次测量
+
+![C：单次测量](docs/sequence-c.svg)
+
+设置核对 → 开输出 → 等待 → 读取 → 行边界处理。
+
+- **C01 · 双通道取数前**：保持分支允许已验证的偏置继续；打开顺序 A→B，任何一步失败都请求双通道关闭。
+- **C02 · 依次 A→B 读取**：两行是同一条 TSP 查询的换行展示；分别返回 V、I、compliance，A/B 并非原子同时采样。
+- **C03 · 输出与一行数据**：数据质量 Warning 不伪装成框架 Error；关闭未确认则不能按成功行继续。
+
+<a id="sequence-d"></a>
+### D：结束与关闭
+
+![D：结束与关闭](docs/sequence-d.svg)
+
+run_end 按配置确认；异常与 close 请求关闭。
+
+- **D01 · 分别关闭 A/B**：一路失败仍尝试另一路，汇总失败；不能用单路关闭代替整台源表安全态。
+- **D02 · run_end 保留分支**：默认执行 D01；保留选项关闭时只在核对通过后维持偏置，异常则请求双路关闭。
+- **D03 · close / 异常**：释放会话不等于硬件已经关断，未确认状态按错误报告。
+
+### 代码与离线核对
+
+协议与流程来源：[backend.py](backend.py)、[keithley_2614b.py](keithley_2614b.py)、[constants.py](constants.py)。
+
+对应测试：[test_keithley_2614b.py](../../tests/test_keithley_2614b.py)。现有断言示例：
+
+- `test_open_reads_registry_without_opening_or_writing`
+- `test_apply_configures_two_independent_channels_and_high_z_off`
+- `test_outputs_can_remain_on_after_sequence_end_until_disable`
+- `test_second_channel_output_readback_failure_aborts_without_rows`
+
+2026-12-02，以本仓库 `main` 的 `1c69e3e` 和配套核心 `9748c93` 核对；module 仓库全套离线测试 **229 项通过**。这是全仓库的代码/假通讯验证结果，不是本型号的实机认证，也不是每条现场指令已验证的承诺。
+
+<!-- sequence-guide:end -->
+
 ## 测量顺序
 
 本模块没有声明 `slots`。每个逻辑槽位调用都会一次完成全部 Enabled

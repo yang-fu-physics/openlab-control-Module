@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="846" viewBox="0 0 1040 846" role="img" aria-labelledby="title desc">
+<title id="title">A · Keithley 6517B · 连接与配置</title><desc id="desc">测量模块 · Apply 连接、识别、建立关闭基线并写入及回读设置。只描述当前实现；图中距离不代表时间，分支按条件执行。图 A 到 D 对应 README 的分图。</desc>
+<defs><style>
+text { font-family:'Microsoft YaHei','Segoe UI',sans-serif; fill:#1E293B; }
+.title { font-size:18px; font-weight:600; fill:#0F172A; }
+.small { font-size:12px; fill:#64748B; }
+.head { font-size:13px; font-weight:600; fill:#0F172A; }
+.code { font-family:Consolas,'Microsoft YaHei',monospace; font-size:12px; fill:#1E293B; }
+.note { font-size:12px; fill:#475569; }
+.fixed { fill:#0F766E; } .config { fill:#1D4ED8; } .timeout { fill:#92400E; }
+</style>
+<marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#D97706"/></marker>
+<marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#2563EB"/></marker>
+</defs>
+<rect x="1" y="1" width="1038" height="844" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+<text x="28" y="34" class="title">A · Keithley 6517B · 连接与配置</text>
+<text x="28" y="59" class="small">测量模块 · Apply 连接、识别、建立关闭基线并写入及回读设置</text>
+<text x="28" y="80" class="small">W=写入，Q=查询并读取；长指令换行仅为排版。块内自上而下执行，条件分支只执行匹配的一支。</text>
+<rect x="55" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="165" y="123" text-anchor="middle" class="head">主框架 / 调度与事件</text>
+<text x="165" y="141" text-anchor="middle" class="small">界面不直接持有硬件连接</text>
+<rect x="400" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-dasharray="5 3"/>
+<text x="510" y="123" text-anchor="middle" class="head">模块后端</text>
+<text x="510" y="141" text-anchor="middle" class="small">独立子进程 · 同一实例请求串行</text>
+<rect x="720" y="101" width="295" height="49" rx="10" fill="#FFFFFF" stroke="#FCD34D"/>
+<text x="867" y="123" text-anchor="middle" class="head">Keithley 6517B</text>
+<text x="867" y="141" text-anchor="middle" class="small">只交换本驱动所需的通信与状态</text>
+<line x1="165" y1="151" x2="165" y2="780" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="510" y1="151" x2="510" y2="780" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="870" y1="151" x2="870" y2="780" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="35" y="191" class="head">A01 · 安全连接</text>
+<text x="522" y="213" class="code">open(api)：仅初始化</text>
+<text x="522" y="231" class="code">Apply 连接并 Q *IDN?</text>
+<text x="522" y="249" class="code">执行 D：standby / zero check</text>
+<text x="522" y="267" class="code">W *CLS</text>
+<line x1="515" y1="278" x2="865" y2="278" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="301" class="note">型号必须为 6517B；重新 Apply 在旧连接上先请求安全态。</text>
+<text x="35" y="346" class="head">A02 · 高压源与电流表配置</text>
+<text x="522" y="368" class="code">W SOUR:VOLT:RANG &lt;range&gt;</text>
+<text x="522" y="386" class="code">W SOUR:VOLT:LIM &lt;Vlimit&gt;</text>
+<text x="522" y="404" class="code">W SOUR:VOLT:LIM:STAT ON</text>
+<text x="522" y="422" class="code">W SOUR:VOLT &lt;bias&gt;</text>
+<text x="522" y="440" class="code">W SOUR:CURR:RLIM:STAT OFF</text>
+<text x="522" y="458" class="code">W SOUR:VOLT:MCON ON</text>
+<text x="522" y="476" class="code">W SENS:FUNC &#x27;CURR:DC&#x27;</text>
+<text x="522" y="494" class="code">W SENS:CURR:RANG:AUTO ON</text>
+<text x="522" y="512" class="code">W SENS:CURR:NPLC &lt;nplc&gt;</text>
+<text x="522" y="530" class="code">W FORM:DATA ASC</text>
+<text x="522" y="548" class="code">W FORM:ELEM READ,STAT,VSOUR</text>
+<line x1="515" y1="559" x2="865" y2="559" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="582" class="note">RLIM OFF 避免内部 1 MΩ 串联电阻进入 V/I；METER-CONNECT 必须为 ON。</text>
+<text x="35" y="627" class="head">A03 · 核对并回到安全态</text>
+<text x="522" y="649" class="code">依次回读量程、限压及使能、源电压</text>
+<text x="522" y="667" class="code">回读 RLIM、MCON、功能、自动量程</text>
+<text x="522" y="685" class="code">回读 NPLC 与 FORM:ELEM?</text>
+<text x="522" y="703" class="code">执行 D 安全态；Q SYST:ERR?</text>
+<line x1="515" y1="714" x2="865" y2="714" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="737" class="note">源电压与读回设置一致、输出 OFF、Zero Check ON 后才记录 Apply 成功。</text>
+<line x1="28" y1="797" x2="1012" y2="797" stroke="#E2E8F0"/>
+<text x="28" y="817" class="small">按代码核对：2026-12-02。固定等待、配置等待与 I/O 超时分别标注；不把无额外 sleep 当作零耗时。</text>
+<text x="28" y="834" class="small">此图与对应 README / 源码共同阅读；离线测试不能确认实际接线、真实建立时间或物理输出已安全。</text></svg>

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="929" viewBox="0 0 1040 929" role="img" aria-labelledby="title desc">
+<title id="title">C · LR-700 + LR-720-16 · 单槽位测量</title><desc id="desc">测量模块 · 量程稳定核对、两份快照和 R/X 读取。只描述当前实现；图中距离不代表时间，分支按条件执行。图 A 到 D 对应 README 的分图。</desc>
+<defs><style>
+text { font-family:'Microsoft YaHei','Segoe UI',sans-serif; fill:#1E293B; }
+.title { font-size:18px; font-weight:600; fill:#0F172A; }
+.small { font-size:12px; fill:#64748B; }
+.head { font-size:13px; font-weight:600; fill:#0F172A; }
+.code { font-family:Consolas,'Microsoft YaHei',monospace; font-size:12px; fill:#1E293B; }
+.note { font-size:12px; fill:#475569; }
+.fixed { fill:#0F766E; } .config { fill:#1D4ED8; } .timeout { fill:#92400E; }
+</style>
+<marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#D97706"/></marker>
+<marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#2563EB"/></marker>
+</defs>
+<rect x="1" y="1" width="1038" height="927" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+<text x="28" y="34" class="title">C · LR-700 + LR-720-16 · 单槽位测量</text>
+<text x="28" y="59" class="small">测量模块 · 量程稳定核对、两份快照和 R/X 读取</text>
+<text x="28" y="80" class="small">W=写入，Q=查询并读取；长指令换行仅为排版。块内自上而下执行，条件分支只执行匹配的一支。</text>
+<rect x="55" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="165" y="123" text-anchor="middle" class="head">主框架 / 调度与事件</text>
+<text x="165" y="141" text-anchor="middle" class="small">界面不直接持有硬件连接</text>
+<rect x="400" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-dasharray="5 3"/>
+<text x="510" y="123" text-anchor="middle" class="head">模块后端</text>
+<text x="510" y="141" text-anchor="middle" class="small">独立子进程 · 同一实例请求串行</text>
+<rect x="720" y="101" width="295" height="49" rx="10" fill="#FFFFFF" stroke="#FCD34D"/>
+<text x="867" y="123" text-anchor="middle" class="head">LR-700 电桥 / LR-720-16 传感器</text>
+<text x="867" y="141" text-anchor="middle" class="small">只交换本驱动所需的通信与状态</text>
+<line x1="165" y1="151" x2="165" y2="863" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="510" y1="151" x2="510" y2="863" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="870" y1="151" x2="870" y2="863" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="35" y="191" class="head">C01 · 准备当前传感器</text>
+<text x="522" y="213" class="code">固定档设置变化：安全态后执行完整配置</text>
+<text x="522" y="231" class="code">公共/10x 固定档同配置：只 SELECT / GET 6</text>
+<text x="522" y="249" class="code">连续自动档：按需改 L，再 SELECT S=nn</text>
+<text x="522" y="267" class="code">仅滤波变化时再写 FILTER，GET 6 核对</text>
+<line x1="515" y1="278" x2="865" y2="278" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="301" class="note">完整配置依 A 的量程切换规则执行 MODE / SELECT / RANGE / EXCITATION / FILTER / VAREXC。软件低阻扩展由 5%/90% 迟滞更新下一轮缓存，不补测当前行。</text>
+<text x="35" y="346" class="head">C02 · 建立时间与快照</text>
+<text x="197" y="368" class="code config">固定档：[配置等待] 全部 switch_settle</text>
+<text x="197" y="386" class="code">自动档：等 1/4 settle → GET 6</text>
+<text x="197" y="404" class="code">再等 3/4 settle → GET 6，比较档位</text>
+<text x="197" y="422" class="code">api.instruments()：第一份温场快照</text>
+<text x="197" y="440" class="code config">[配置等待] dwell_seconds</text>
+<text x="197" y="458" class="code">api.instruments()：第二份快照</text>
+<line x1="197" y1="469" x2="866" y2="469" stroke="#CBD5E1" stroke-width="1"/>
+<text x="40" y="492" class="note">自动档中途换档则重等完整一轮并刷新快照，不把切换中的样本当作稳定数据。</text>
+<text x="35" y="537" class="head">C03 · 前后设置夹住读数</text>
+<text x="522" y="559" class="code">Q GET 6（测量前）</text>
+<text x="522" y="577" class="code">Q GET 0（R）</text>
+<text x="522" y="595" class="code">Q GET 1（X）</text>
+<text x="522" y="613" class="code">Q GET 7（overloads）</text>
+<text x="522" y="631" class="code">Q GET 6（测量后）</text>
+<line x1="515" y1="642" x2="865" y2="642" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="665" class="note">核对传感器、设置及自动档稳定性；超限或无效数据按状态 Warning，通信/安全错误另行终止。</text>
+<text x="35" y="710" class="head">C04 · 当前槽位返回与收尾</text>
+<text x="197" y="732" class="code">仅填当前 Rn/Xn、状态和平均温场</text>
+<text x="197" y="750" class="code">活动 Run 内：正常或仅自动不稳 Warning</text>
+<text x="197" y="768" class="code">硬件自动档可继续；公共固定/软件/10x</text>
+<text x="197" y="786" class="code">也可保留；不符合条件则恢复最低激励</text>
+<line x1="197" y1="797" x2="866" y2="797" stroke="#CBD5E1" stroke-width="1"/>
+<text x="40" y="820" class="note">一般故障强制安全恢复；自动档连续不稳定为有界重试后的 Warning。run_end/close 仍恢复最低激励，无法确认则 Error。</text>
+<line x1="28" y1="880" x2="1012" y2="880" stroke="#E2E8F0"/>
+<text x="28" y="900" class="small">按代码核对：2026-12-02。固定等待、配置等待与 I/O 超时分别标注；不把无额外 sleep 当作零耗时。</text>
+<text x="28" y="917" class="small">此图与对应 README / 源码共同阅读；离线测试不能确认实际接线、真实建立时间或物理输出已安全。</text></svg>

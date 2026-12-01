@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="872" viewBox="0 0 1040 872" role="img" aria-labelledby="title desc">
+<title id="title">Keithley 2400 · 运行总图</title><desc id="desc">测量模块 · A—D 导航；条件和指令在分图中展开。只描述当前实现；图中距离不代表时间，分支按条件执行。图 A 到 D 对应 README 的分图。</desc>
+<defs><style>
+text { font-family:'Microsoft YaHei','Segoe UI',sans-serif; fill:#1E293B; }
+.title { font-size:18px; font-weight:600; fill:#0F172A; }
+.small { font-size:12px; fill:#64748B; }
+.head { font-size:13px; font-weight:600; fill:#0F172A; }
+.code { font-family:Consolas,'Microsoft YaHei',monospace; font-size:12px; fill:#1E293B; }
+.note { font-size:12px; fill:#475569; }
+.fixed { fill:#0F766E; } .config { fill:#1D4ED8; } .timeout { fill:#92400E; }
+</style>
+<marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#D97706"/></marker>
+<marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#2563EB"/></marker>
+</defs>
+<rect x="1" y="1" width="1038" height="870" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+<text x="28" y="34" class="title">Keithley 2400 · 运行总图</text>
+<text x="28" y="59" class="small">测量模块 · A—D 导航；条件和指令在分图中展开</text>
+<text x="28" y="80" class="small">W=写入，Q=查询并读取；长指令换行仅为排版。块内自上而下执行，条件分支只执行匹配的一支。</text>
+<rect x="55" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="165" y="123" text-anchor="middle" class="head">主框架 / 调度与事件</text>
+<text x="165" y="141" text-anchor="middle" class="small">界面不直接持有硬件连接</text>
+<rect x="400" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-dasharray="5 3"/>
+<text x="510" y="123" text-anchor="middle" class="head">模块后端</text>
+<text x="510" y="141" text-anchor="middle" class="small">独立子进程 · 同一实例请求串行</text>
+<rect x="720" y="101" width="295" height="49" rx="10" fill="#FFFFFF" stroke="#FCD34D"/>
+<text x="867" y="123" text-anchor="middle" class="head">Keithley 2400</text>
+<text x="867" y="141" text-anchor="middle" class="small">只交换本驱动所需的通信与状态</text>
+<line x1="165" y1="151" x2="165" y2="806" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="510" y1="151" x2="510" y2="806" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="870" y1="151" x2="870" y2="806" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/>
+<rect x="27" y="174" width="986" height="31" rx="8" fill="#F8FBFF" stroke="#BFDBFE"/>
+<text x="42" y="194" class="head">A · 连接与配置</text>
+<text x="178" y="232" class="code">Enable / Apply → open / configure</text>
+<line x1="170" y1="244" x2="504" y2="244" stroke="#2563EB" stroke-width="1.4" marker-end="url(#blue)"/>
+<text x="42" y="269" class="note">Apply 连接、识别、建立关闭基线并写入及回读设置</text>
+<text x="528" y="287" class="small">连接 / 身份 / 设置核对</text>
+<line x1="515" y1="297" x2="865" y2="297" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<rect x="27" y="317" width="986" height="31" rx="8" fill="#F8FBFF" stroke="#BFDBFE"/>
+<text x="42" y="337" class="head">B · 序列准备</text>
+<text x="178" y="375" class="code">Run → on_event(&quot;run_start&quot;, …)</text>
+<line x1="170" y1="387" x2="504" y2="387" stroke="#2563EB" stroke-width="1.4" marker-end="url(#blue)"/>
+<text x="42" y="412" class="note">run_start 核对配置和偏置状态</text>
+<text x="528" y="430" class="small">状态 / 参考 / 已应用设置确认</text>
+<line x1="515" y1="440" x2="865" y2="440" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<rect x="27" y="460" width="986" height="31" rx="8" fill="#F8FBFF" stroke="#BFDBFE"/>
+<text x="42" y="480" class="head">C · 单次测量</text>
+<text x="178" y="518" class="code">Measure → measure(slot, api)</text>
+<line x1="170" y1="530" x2="504" y2="530" stroke="#2563EB" stroke-width="1.4" marker-end="url(#blue)"/>
+<text x="42" y="555" class="note">设置核对 → 开输出 → 等待 → 读取 → 行边界处理</text>
+<text x="528" y="573" class="small">当前操作所需的协议交互</text>
+<line x1="515" y1="583" x2="865" y2="583" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<rect x="27" y="603" width="986" height="31" rx="8" fill="#F8FBFF" stroke="#BFDBFE"/>
+<text x="42" y="623" class="head">D · 结束与关闭</text>
+<text x="178" y="661" class="code">run_end / Disable → close</text>
+<line x1="170" y1="673" x2="504" y2="673" stroke="#2563EB" stroke-width="1.4" marker-end="url(#blue)"/>
+<text x="42" y="698" class="note">run_end 按配置确认；异常与 close 请求关闭</text>
+<text x="528" y="716" class="small">按 D 图处理，不能假设无条件关断</text>
+<line x1="515" y1="726" x2="865" y2="726" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="35" y="766" class="note">行间关闭和序列结束关闭是两个独立开关，默认均开启。关闭任一开关后仍需回读确认输出；异常和 Disable 走关闭路径。run_end 的保留分支按设置及状态执行，不能把 Stop 一概</text>
+<text x="35" y="784" class="note">画成无条件断电。</text>
+<line x1="28" y1="823" x2="1012" y2="823" stroke="#E2E8F0"/>
+<text x="28" y="843" class="small">按代码核对：2026-12-02。固定等待、配置等待与 I/O 超时分别标注；不把无额外 sleep 当作零耗时。</text>
+<text x="28" y="860" class="small">此图与对应 README / 源码共同阅读；离线测试不能确认实际接线、真实建立时间或物理输出已安全。</text></svg>

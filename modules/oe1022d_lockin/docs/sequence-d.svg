@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="529" viewBox="0 0 1040 529" role="img" aria-labelledby="title desc">
+<title id="title">D · OE1022D Lock-in · 归零与释放</title><desc id="desc">测量模块 · 仅对受控的本机 Sine Out 请求安全归零。只描述当前实现；图中距离不代表时间，分支按条件执行。图 A 到 D 对应 README 的分图。</desc>
+<defs><style>
+text { font-family:'Microsoft YaHei','Segoe UI',sans-serif; fill:#1E293B; }
+.title { font-size:18px; font-weight:600; fill:#0F172A; }
+.small { font-size:12px; fill:#64748B; }
+.head { font-size:13px; font-weight:600; fill:#0F172A; }
+.code { font-family:Consolas,'Microsoft YaHei',monospace; font-size:12px; fill:#1E293B; }
+.note { font-size:12px; fill:#475569; }
+.fixed { fill:#0F766E; } .config { fill:#1D4ED8; } .timeout { fill:#92400E; }
+</style>
+<marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#D97706"/></marker>
+<marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#2563EB"/></marker>
+</defs>
+<rect x="1" y="1" width="1038" height="527" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+<text x="28" y="34" class="title">D · OE1022D Lock-in · 归零与释放</text>
+<text x="28" y="59" class="small">测量模块 · 仅对受控的本机 Sine Out 请求安全归零</text>
+<text x="28" y="80" class="small">W=写入，Q=查询并读取；长指令换行仅为排版。块内自上而下执行，条件分支只执行匹配的一支。</text>
+<rect x="55" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="165" y="123" text-anchor="middle" class="head">主框架 / 调度与事件</text>
+<text x="165" y="141" text-anchor="middle" class="small">界面不直接持有硬件连接</text>
+<rect x="400" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-dasharray="5 3"/>
+<text x="510" y="123" text-anchor="middle" class="head">模块后端</text>
+<text x="510" y="141" text-anchor="middle" class="small">独立子进程 · 同一实例请求串行</text>
+<rect x="720" y="101" width="295" height="49" rx="10" fill="#FFFFFF" stroke="#FCD34D"/>
+<text x="867" y="123" text-anchor="middle" class="head">OE1022D A/B / 可选本机 Sine Out</text>
+<text x="867" y="141" text-anchor="middle" class="small">只交换本驱动所需的通信与状态</text>
+<line x1="165" y1="151" x2="165" y2="463" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="510" y1="151" x2="510" y2="463" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="870" y1="151" x2="870" y2="463" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="35" y="191" class="head">D01 · Sine Out 模式</text>
+<text x="522" y="213" class="code">先 setting SVDCD &lt;ch&gt;,0</text>
+<text x="522" y="231" class="code">再 setting SWVTD &lt;ch&gt;,3（DC）</text>
+<text x="522" y="249" class="code">每次 W → 固定 0.1 s → 对应 Q</text>
+<line x1="515" y1="260" x2="865" y2="260" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="283" class="note">先设置 inactive DC 电平，再切到 DC，避免沿用旧直流偏置；未控制的另一输出不改写。</text>
+<text x="35" y="328" class="head">D02 · External / run_end / close</text>
+<text x="197" y="350" class="code">External：不写输出</text>
+<text x="197" y="368" class="code">run_end：清除 active 与 auto_ranged</text>
+<text x="197" y="386" class="code">close / 异常：请求归零并释放连接</text>
+<line x1="197" y1="397" x2="866" y2="397" stroke="#CBD5E1" stroke-width="1"/>
+<text x="40" y="420" class="note">零电平未确认则报告 SAFE_STATE_UNCONFIRMED；释放句柄不能证明硬件已经归零。</text>
+<line x1="28" y1="480" x2="1012" y2="480" stroke="#E2E8F0"/>
+<text x="28" y="500" class="small">按代码核对：2026-12-02。固定等待、配置等待与 I/O 超时分别标注；不把无额外 sleep 当作零耗时。</text>
+<text x="28" y="517" class="small">此图与对应 README / 源码共同阅读；离线测试不能确认实际接线、真实建立时间或物理输出已安全。</text></svg>

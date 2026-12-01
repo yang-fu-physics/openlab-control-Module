@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="1001" viewBox="0 0 1040 1001" role="img" aria-labelledby="title desc">
+<title id="title">B · LR-700 + LR-720-16 · 序列与运行期指令</title><desc id="desc">测量模块 · 自动量程、Set Current 与 10x 分支。只描述当前实现；图中距离不代表时间，分支按条件执行。图 A 到 D 对应 README 的分图。</desc>
+<defs><style>
+text { font-family:'Microsoft YaHei','Segoe UI',sans-serif; fill:#1E293B; }
+.title { font-size:18px; font-weight:600; fill:#0F172A; }
+.small { font-size:12px; fill:#64748B; }
+.head { font-size:13px; font-weight:600; fill:#0F172A; }
+.code { font-family:Consolas,'Microsoft YaHei',monospace; font-size:12px; fill:#1E293B; }
+.note { font-size:12px; fill:#475569; }
+.fixed { fill:#0F766E; } .config { fill:#1D4ED8; } .timeout { fill:#92400E; }
+</style>
+<marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#D97706"/></marker>
+<marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#2563EB"/></marker>
+</defs>
+<rect x="1" y="1" width="1038" height="999" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+<text x="28" y="34" class="title">B · LR-700 + LR-720-16 · 序列与运行期指令</text>
+<text x="28" y="59" class="small">测量模块 · 自动量程、Set Current 与 10x 分支</text>
+<text x="28" y="80" class="small">W=写入，Q=查询并读取；长指令换行仅为排版。块内自上而下执行，条件分支只执行匹配的一支。</text>
+<rect x="55" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="165" y="123" text-anchor="middle" class="head">主框架 / 调度与事件</text>
+<text x="165" y="141" text-anchor="middle" class="small">界面不直接持有硬件连接</text>
+<rect x="400" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-dasharray="5 3"/>
+<text x="510" y="123" text-anchor="middle" class="head">模块后端</text>
+<text x="510" y="141" text-anchor="middle" class="small">独立子进程 · 同一实例请求串行</text>
+<rect x="720" y="101" width="295" height="49" rx="10" fill="#FFFFFF" stroke="#FCD34D"/>
+<text x="867" y="123" text-anchor="middle" class="head">LR-700 电桥 / LR-720-16 传感器</text>
+<text x="867" y="141" text-anchor="middle" class="small">只交换本驱动所需的通信与状态</text>
+<line x1="165" y1="151" x2="165" y2="935" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="510" y1="151" x2="510" y2="935" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="870" y1="151" x2="870" y2="935" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="35" y="191" class="head">B01 · run_start</text>
+<text x="522" y="213" class="code">先执行 D 安全态</text>
+<text x="522" y="231" class="code">首槽为硬件自动档：写 U/T trace</text>
+<text x="522" y="249" class="code">AUTORANGE 0 → MODE &lt;mode&gt;</text>
+<text x="522" y="267" class="code">按安全规则切 SELECT / RANGE / EXCITATION</text>
+<text x="522" y="285" class="code">FILTER &lt;n&gt; → AUTORANGE L=&lt;lo&gt;&lt;hi&gt;</text>
+<text x="522" y="303" class="code">VAREXC 0 → AUTORANGE 1 → GET 6</text>
+<line x1="515" y1="314" x2="865" y2="314" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="337" class="note">软件低阻扩展不直接开启硬件 AUTORANGE；是否启用由当前槽位解析结果决定。</text>
+<text x="35" y="382" class="head">B02 · Set Current（可选）</text>
+<text x="197" y="404" class="code">先验证所有目标槽位与已应用电流上限</text>
+<text x="197" y="422" class="code">10x 活跃时拒绝；先回到最低激励</text>
+<text x="197" y="440" class="code">按新电流重算固定档或 U/T/L trace</text>
+<text x="197" y="458" class="code">成功后只更新运行期配置及范围缓存</text>
+<line x1="197" y1="469" x2="866" y2="469" stroke="#CBD5E1" stroke-width="1"/>
+<text x="40" y="492" class="note">不得超过已 Apply 上限；先完整校验再触碰硬件，不改保存的设置文件。</text>
+<text x="35" y="537" class="head">B03 · x10_on 首次捕获（可选）</text>
+<text x="522" y="559" class="code">MODE 0 → GET 6 核对</text>
+<text x="522" y="577" class="code">每槽：OFFSET =0，再准备 / 等待稳定</text>
+<text x="522" y="595" class="code">GET 0 / GET 7 / GET 6 核对</text>
+<text x="522" y="613" class="code">AUTORANGE 0；固定已稳定的档位</text>
+<text x="522" y="631" class="code">OFFSET R=&lt;signed_counts&gt; → GET 4</text>
+<text x="522" y="649" class="code">全部槽位完成：MODE 1 → GET 6</text>
+<text x="522" y="667" class="code config">[配置等待] switch_settle_seconds</text>
+<text x="522" y="685" class="code">再次 GET 6 核对后提交参考缓存</text>
+<line x1="515" y1="696" x2="865" y2="696" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="719" class="note">先清 RSET/XSET 再开始当前通道自动量程；部分捕获失败不启用半套参考，恢复 MODE 0 和最低激励。</text>
+<text x="35" y="764" class="head">B04 · 10x 中切槽或退出</text>
+<text x="522" y="786" class="code">切槽：MODE 0 → GET 6</text>
+<text x="522" y="804" class="code">准备目标通道并恢复其 OFFSET R / GET 4</text>
+<text x="522" y="822" class="code">MODE 1 → GET 6 核对</text>
+<text x="522" y="840" class="code">x10_off：MODE 0 → GET 6</text>
+<text x="522" y="858" class="code config">[配置等待] switch_settle_seconds</text>
+<line x1="515" y1="869" x2="865" y2="869" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="892" class="note">切槽恢复各自参考，不在每次测量重新捕获。x10_off 清除运行期参考缓存但保留仪表 RSET，正常设置在下一次 Measure 恢复。</text>
+<line x1="28" y1="952" x2="1012" y2="952" stroke="#E2E8F0"/>
+<text x="28" y="972" class="small">按代码核对：2026-12-02。固定等待、配置等待与 I/O 超时分别标注；不把无额外 sleep 当作零耗时。</text>
+<text x="28" y="989" class="small">此图与对应 README / 源码共同阅读；离线测试不能确认实际接线、真实建立时间或物理输出已安全。</text></svg>

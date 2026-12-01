@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="666" viewBox="0 0 1040 666" role="img" aria-labelledby="title desc">
+<title id="title">D · Keithley 2614B · 结束与关闭</title><desc id="desc">测量模块 · run_end 按配置确认；异常与 close 请求关闭。只描述当前实现；图中距离不代表时间，分支按条件执行。图 A 到 D 对应 README 的分图。</desc>
+<defs><style>
+text { font-family:'Microsoft YaHei','Segoe UI',sans-serif; fill:#1E293B; }
+.title { font-size:18px; font-weight:600; fill:#0F172A; }
+.small { font-size:12px; fill:#64748B; }
+.head { font-size:13px; font-weight:600; fill:#0F172A; }
+.code { font-family:Consolas,'Microsoft YaHei',monospace; font-size:12px; fill:#1E293B; }
+.note { font-size:12px; fill:#475569; }
+.fixed { fill:#0F766E; } .config { fill:#1D4ED8; } .timeout { fill:#92400E; }
+</style>
+<marker id="amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#D97706"/></marker>
+<marker id="blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1 L9 5 L1 9 Z" fill="#2563EB"/></marker>
+</defs>
+<rect x="1" y="1" width="1038" height="664" rx="14" fill="#FFFFFF" stroke="#E2E8F0"/>
+<text x="28" y="34" class="title">D · Keithley 2614B · 结束与关闭</text>
+<text x="28" y="59" class="small">测量模块 · run_end 按配置确认；异常与 close 请求关闭</text>
+<text x="28" y="80" class="small">W=写入，Q=查询并读取；长指令换行仅为排版。块内自上而下执行，条件分支只执行匹配的一支。</text>
+<rect x="55" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+<text x="165" y="123" text-anchor="middle" class="head">主框架 / 调度与事件</text>
+<text x="165" y="141" text-anchor="middle" class="small">界面不直接持有硬件连接</text>
+<rect x="400" y="101" width="220" height="49" rx="10" fill="#FFFFFF" stroke="#5EEAD4" stroke-dasharray="5 3"/>
+<text x="510" y="123" text-anchor="middle" class="head">模块后端</text>
+<text x="510" y="141" text-anchor="middle" class="small">独立子进程 · 同一实例请求串行</text>
+<rect x="720" y="101" width="295" height="49" rx="10" fill="#FFFFFF" stroke="#FCD34D"/>
+<text x="867" y="123" text-anchor="middle" class="head">Keithley 2614B</text>
+<text x="867" y="141" text-anchor="middle" class="small">只交换本驱动所需的通信与状态</text>
+<line x1="165" y1="151" x2="165" y2="600" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="510" y1="151" x2="510" y2="600" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/><line x1="870" y1="151" x2="870" y2="600" stroke="#CBD5E1" stroke-width="1.1" stroke-dasharray="4 4"/>
+<text x="35" y="191" class="head">D01 · 分别关闭 A/B</text>
+<text x="522" y="213" class="code">s.source.output = s.OUTPUT_OFF</text>
+<text x="522" y="231" class="code">Q print(s.source.output</text>
+<text x="522" y="249" class="code">        == s.OUTPUT_ON) 必须 false</text>
+<text x="522" y="267" class="code">依次对 smua、smub 执行</text>
+<line x1="515" y1="278" x2="865" y2="278" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="301" class="note">一路失败仍尝试另一路，汇总失败；不能用单路关闭代替整台源表安全态。</text>
+<text x="35" y="346" class="head">D02 · run_end 保留分支</text>
+<text x="522" y="368" class="code">读取 A/B 输出状态</text>
+<text x="522" y="386" class="code">验证 HIGH_Z 和启用通道配置</text>
+<text x="522" y="404" class="code">未启用通道仍必须 OFF</text>
+<line x1="515" y1="415" x2="865" y2="415" stroke="#D97706" stroke-width="1.4" marker-end="url(#amber)"/>
+<text x="40" y="438" class="note">默认执行 D01；保留选项关闭时只在核对通过后维持偏置，异常则请求双路关闭。</text>
+<text x="35" y="483" class="head">D03 · close / 异常</text>
+<text x="197" y="505" class="code">请求 D01，释放共享 VISA 会话</text>
+<text x="197" y="523" class="code">清除 applied_settings 与本地输出状态</text>
+<line x1="197" y1="534" x2="866" y2="534" stroke="#CBD5E1" stroke-width="1"/>
+<text x="40" y="557" class="note">释放会话不等于硬件已经关断，未确认状态按错误报告。</text>
+<line x1="28" y1="617" x2="1012" y2="617" stroke="#E2E8F0"/>
+<text x="28" y="637" class="small">按代码核对：2026-12-02。固定等待、配置等待与 I/O 超时分别标注；不把无额外 sleep 当作零耗时。</text>
+<text x="28" y="654" class="small">此图与对应 README / 源码共同阅读；离线测试不能确认实际接线、真实建立时间或物理输出已安全。</text></svg>

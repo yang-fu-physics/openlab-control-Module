@@ -49,3 +49,85 @@ SCPI 命令和范围也对照了 [PyMeasure 的 6221 驱动](https://github.com/
 没有新增 PyMeasure 运行时依赖。
 当前只通过模拟测试：软件不在非零点之间发送关闭或重启命令，不等于已验证仪表输出无瞬态。
 **首次请先接耐受已知的假负载，用示波器确认调幅过程和零点关断，再接样品。**
+
+<!-- sequence-guide:start -->
+<a id="sequence-guide"></a>
+## 运行总图与指令分图
+
+总图先定位 A—D 阶段，分图按当前代码列出指令、读回条件、等待和异常去向。图中的参数来自现场配置或本次 Apply；长指令换行只为排版，垂直距离不表示真实耗时。
+
+![运行总图](docs/sequence-overview.svg)
+
+| 入口 | 分图 | 重点 |
+| --- | --- | --- |
+| A | [连接与配置](#sequence-a) | Apply 仅识别并确认源输出关闭 |
+| B | [序列与源扫描](#sequence-b) | 启动确认、波形建立、斜坡和频率更新 |
+| C | [状态测量](#sequence-c) | 读取当前源状态，不增加电阻测量 |
+| D | [降幅与关闭](#sequence-d) | run_end、异常与 Disable 的预算内关断 |
+
+### 时间与连接边界
+
+| 类型 | 当前值或来源 | 检查含义 |
+| --- | --- | --- |
+| 配置等待 | ramp_interval，默认 0.2 s | 每个幅度步进之前等待；至少 0.1 s。 |
+| 配置等待 | SEQ settle_seconds，默认 3.0 s | 完成电流/频率更新后等待。 |
+| I/O 超时 | io_timeout，默认 0.5 s | 仅允许 0.1–1.0 s，并为收尾预留预算。 |
+| 关闭预算 | 3×I/O timeout + 0.4 s | 收尾优先完成最终关断，预算不足时允许缩短降幅并 Warning。 |
+
+此模块不拥有锁相仪连接。负电流以 Phase Marker 180° 表示，波形幅值始终为非负 RMS；测量返回源状态，不测电阻。正常降幅用协作等待，Stop 后收尾降幅使用有界普通 sleep，避免再次取消收尾。
+
+除明确标出的等待外，不假定驱动存在统一命令间隔；未增加 sleep 不表示 I/O 耗时为零。
+
+<a id="sequence-a"></a>
+### A：连接与配置
+
+![A：连接与配置](docs/sequence-a.svg)
+
+Apply 仅识别并确认源输出关闭。
+
+- **A01 · Enable / Apply**：Enable 不写仪表；身份必须为 6221。
+- **A02 · 安全初态**：Apply 保存设置但不启动波形；完整波形配置在第一个非零电流指令中执行。
+
+<a id="sequence-b"></a>
+### B：序列与源扫描
+
+![B：序列与源扫描](docs/sequence-b.svg)
+
+启动确认、波形建立、斜坡和频率更新。
+
+- **B01 · run_start**：本阶段不打开输出。
+- **B02 · 首个非零电流点**：每项均带 SOUR:WAVE: 前缀。这里没有 Delta 模式的固定 3 秒 ARM 等待，不能照搬 Delta 图。
+- **B03 · 电流 / 频率点更新**：新频率在原幅度下更新，不随意 Abort。扫描前按步数和 I/O 上限验证总预算。
+
+<a id="sequence-c"></a>
+### C：状态测量
+
+![C：状态测量](docs/sequence-c.svg)
+
+读取当前源状态，不增加电阻测量。
+
+- **C01 · measure**：依次确认幅度、相位标记、频率；B3 为 compliance。零点输出 OFF 时不查询其余波形状态。
+- **C02 · 返回源数据**：返回的电流是指令值与回读一致后采用的值；本模块不发送 OE1022D 指令。
+
+<a id="sequence-d"></a>
+### D：降幅与关闭
+
+![D：降幅与关闭](docs/sequence-d.svg)
+
+run_end、异常与 Disable 的预算内关断。
+
+- **D01 · 尝试平缓下降**：AMPL 均指 SOUR:WAVE:AMPL。收尾预算不足时截短斜坡，最终关闭仍在 finally 中请求。
+- **D02 · 最终关闭**：输出不能确认关闭则 Error；斜坡被缩短但关断已确认时报告截短 Warning。
+- **D03 · Disable / 退出**：run_end 保持模块 Enabled；close 还清除设置、频率和连接身份。
+
+### 代码与离线核对
+
+协议与流程来源：[backend.py](backend.py)、[keithley_6221.py](keithley_6221.py)。
+
+对应测试：[test_oe1022d_lockin.py](../../tests/test_oe1022d_lockin.py)。现有断言示例：
+
+- `test_failed_and_cancelled_source_operations_go_safe`
+
+2026-12-02，以本仓库 `main` 的 `1c69e3e` 和配套核心 `9748c93` 核对；module 仓库全套离线测试 **229 项通过**。这是全仓库的代码/假通讯验证结果，不是本型号的实机认证，也不是每条现场指令已验证的承诺。
+
+<!-- sequence-guide:end -->

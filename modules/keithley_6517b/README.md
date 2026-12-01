@@ -7,6 +7,92 @@
 尚未用真实 6517B、高压测试夹具、联锁、GPIB 控制器和样品验证，因此版本保持
 `0.1.0b3`。自动化 fake-instrument 测试不能替代高压安全认证。
 
+
+<!-- sequence-guide:start -->
+<a id="sequence-guide"></a>
+## 运行总图与指令分图
+
+总图先定位 A—D 阶段，分图按当前代码列出指令、读回条件、等待和异常去向。图中的参数来自现场配置或本次 Apply；长指令换行只为排版，垂直距离不表示真实耗时。
+
+![运行总图](docs/sequence-overview.svg)
+
+| 入口 | 分图 | 重点 |
+| --- | --- | --- |
+| A | [连接与配置](#sequence-a) | Apply 连接、识别、建立关闭基线并写入及回读设置 |
+| B | [序列准备](#sequence-b) | run_start 核对配置和偏置状态 |
+| C | [单次测量](#sequence-c) | 设置核对 → 开输出 → 等待 → 读取 → 行边界处理 |
+| D | [结束与关闭](#sequence-d) | run_end 按配置确认；异常与 close 请求关闭 |
+
+### 时间与连接边界
+
+| 类型 | 当前值或来源 | 检查含义 |
+| --- | --- | --- |
+| 配置等待 | settle_seconds，默认 1.0 s | 打开所需输出并回读后、正式取数前等待；不是命令之间的统一间隔。 |
+| I/O 超时 | io_timeout_seconds，默认 3.0 s | 每次通信的等待上限；Apply 会检查调用预算。 |
+| 仪表参数 | nplc | 积分参数；与电网频率有关，不能直接当作软件 sleep。 |
+
+行间关闭和序列结束关闭是两个独立开关，默认均开启。关闭任一开关后仍需回读确认输出；异常和 Disable 走关闭路径。run_end 的保留分支按设置及状态执行，不能把 Stop 一概画成无条件断电。
+
+除明确标出的等待外，不假定驱动存在统一命令间隔；未增加 sleep 不表示 I/O 耗时为零。
+
+<a id="sequence-a"></a>
+### A：连接与配置
+
+![A：连接与配置](docs/sequence-a.svg)
+
+Apply 连接、识别、建立关闭基线并写入及回读设置。
+
+- **A01 · 安全连接**：型号必须为 6517B；重新 Apply 在旧连接上先请求安全态。
+- **A02 · 高压源与电流表配置**：RLIM OFF 避免内部 1 MΩ 串联电阻进入 V/I；METER-CONNECT 必须为 ON。
+- **A03 · 核对并回到安全态**：源电压与读回设置一致、输出 OFF、Zero Check ON 后才记录 Apply 成功。
+
+<a id="sequence-b"></a>
+### B：序列准备
+
+![B：序列准备](docs/sequence-b.svg)
+
+run_start 核对配置和偏置状态。
+
+- **B01 · 已应用配置**：默认先执行 D 的关闭确认；允许跨序列保留时先只读状态，避免制造不必要的断电。
+- **B02 · 核对配置**：只有实际设置仍与 Apply 一致，才标记 sequence_active；2614B 还要求未启用通道保持关闭。
+
+<a id="sequence-c"></a>
+### C：单次测量
+
+![C：单次测量](docs/sequence-c.svg)
+
+设置核对 → 开输出 → 等待 → 读取 → 行边界处理。
+
+- **C01 · 最后确认**：这两项接线条件在真正打开高压前再次核对。
+- **C02 · 偏置与读数**：READ,STAT,VSOUR 允许状态字附在读数字段末尾；按返回电压、电流和 compliance 分类，此处不额外查错误队列。
+- **C03 · 行边界**：任何通信或不确定输出状态都转入关闭路径。
+
+<a id="sequence-d"></a>
+### D：结束与关闭
+
+![D：结束与关闭](docs/sequence-d.svg)
+
+run_end 按配置确认；异常与 close 请求关闭。
+
+- **D01 · standby**：即使此步失败，仍继续尝试 D02，最后合并报告安全确认失败。
+- **D02 · zero check**：安全态必须同时满足输出 OFF 和 Zero Check ON。
+- **D03 · 保留分支与关闭**：保留时 ON/OFF 与 ZCH 的组合也必须一致；未知状态不能跨序列留下。
+
+### 代码与离线核对
+
+协议与流程来源：[backend.py](backend.py)、[keithley_6517b.py](keithley_6517b.py)、[constants.py](constants.py)。
+
+对应测试：[test_keithley_6517b.py](../../tests/test_keithley_6517b.py)。现有断言示例：
+
+- `test_open_reads_registry_without_connection_or_high_voltage_writes`
+- `test_apply_sets_and_verifies_meter_connect_in_safe_state`
+- `test_output_can_remain_on_after_sequence_end_until_disable`
+- `test_meter_connect_readback_failure_rejects_apply_and_closes`
+
+2026-12-02，以本仓库 `main` 的 `1c69e3e` 和配套核心 `9748c93` 核对；module 仓库全套离线测试 **229 项通过**。这是全仓库的代码/假通讯验证结果，不是本型号的实机认证，也不是每条现场指令已验证的承诺。
+
+<!-- sequence-guide:end -->
+
 ## 接线和固定 METER-CONNECT 条件
 
 按 6517B 手册的 “Force voltage measure current - basic connections”：
