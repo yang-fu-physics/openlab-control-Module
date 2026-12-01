@@ -175,7 +175,6 @@ def default_settings() -> dict[str, Any]:
         "resource": "",
         "frequency_index": 2,
         "pause_seconds": 3,
-        "dwell_seconds": 10,
         "filter_enabled": False,
         "filter_settle_seconds": 10,
         "filter_window_percent": 40,

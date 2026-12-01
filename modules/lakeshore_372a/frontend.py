@@ -145,10 +145,6 @@ class LakeShore372AFrontend(QWidget):
             3,
             200,
         )
-        self.dwell_seconds = self._seconds_spin(
-            1,
-            200,
-        )
         self.filter_enabled = QCheckBox("Enabled")
         self.filter_settle_seconds = (
             self._seconds_spin(1, 200)
@@ -163,7 +159,6 @@ class LakeShore372AFrontend(QWidget):
         controls = (
             ("Excitation frequency", self.frequency),
             ("Change pause time", self.pause_seconds),
-            ("Scan dwell time", self.dwell_seconds),
             ("Enable filter", self.filter_enabled),
             (
                 "Filter settle time",
@@ -399,7 +394,6 @@ class LakeShore372AFrontend(QWidget):
                 self.frequency.currentData()
             ),
             "pause_seconds": self.pause_seconds.value(),
-            "dwell_seconds": self.dwell_seconds.value(),
             "filter_enabled": (
                 self.filter_enabled.isChecked()
             ),
@@ -449,9 +443,6 @@ class LakeShore372AFrontend(QWidget):
         )
         self.pause_seconds.setValue(
             int(values["pause_seconds"])
-        )
-        self.dwell_seconds.setValue(
-            int(values["dwell_seconds"])
         )
         self.filter_enabled.setChecked(
             bool(values["filter_enabled"])
@@ -744,7 +735,6 @@ class LakeShore372AFrontend(QWidget):
             self.resource,
             self.frequency,
             self.pause_seconds,
-            self.dwell_seconds,
             self.filter_enabled,
             self.filter_settle_seconds,
             self.filter_window_percent,

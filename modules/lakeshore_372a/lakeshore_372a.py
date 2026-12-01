@@ -65,13 +65,14 @@ def inset_command(
     input_channel: object,
     *,
     enabled: bool,
-    dwell_seconds: object,
+    settle_seconds: object,
     pause_seconds: object,
 ) -> str:
+    # 自动扫描关闭；协议必需的 dwell 字段借用 Filter Settle，不额外引入等待。
     # 最后两个字段固定为 curve=0、temperature coefficient=2。
     return (
         f"INSET {int(input_channel)},{1 if enabled else 0},"
-        f"{int(dwell_seconds)},{int(pause_seconds)},0,2"
+        f"{int(settle_seconds)},{int(pause_seconds)},0,2"
     )
 
 
