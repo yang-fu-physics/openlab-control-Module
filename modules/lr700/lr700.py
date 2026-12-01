@@ -43,6 +43,10 @@ class LR700CommandRejectedError(ValueError):
     """LR-700 在命令回读中明确返回 ERROR（手册 p. 3-50）。"""
 
 
+class LR700InvalidReplyError(ValueError):
+    """Unexpected reply received after a write; communication completed."""
+
+
 class LR700VisaTransport(VisaSession):
     """带 LR-700 专用 EOI 读取、100 ms 读写延时与写后回读同步的 VISA 会话包装。"""
 
@@ -81,7 +85,7 @@ class LR700VisaTransport(VisaSession):
             raise LR700CommandRejectedError(
                 f"LR-700 rejected command {command!r}"
             )
-        raise ValueError(
+        raise LR700InvalidReplyError(
             f"Unexpected LR-700 response to {command!r}: {reply!r}"
         )
 
@@ -470,6 +474,7 @@ __all__ = [
     "LR700_QUERY_DELAY_SECONDS",
     "LR700_RECONNECT_DELAY_SECONDS",
     "LR700CommandRejectedError",
+    "LR700InvalidReplyError",
     "LR700VisaTransport",
     "Transport",
     "PyVisaTransport",

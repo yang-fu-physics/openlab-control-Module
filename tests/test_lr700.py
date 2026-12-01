@@ -8,6 +8,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from pyvisa.constants import StatusCode
+from pyvisa.errors import VisaIOError
+
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[1]
@@ -1778,6 +1781,99 @@ class LR700BackendTests(unittest.TestCase):
         self.assertIn("LR700_IO_RETRY", warning_codes)
         self.assertIn("LR700_IO_RETRY", resolve_codes)
 
+    def test_empty_measurement_is_invalid_data_without_reconnecting(self) -> None:
+        state = _FakeVisaState()
+        messages = []
+        backend = self._backend(state)
+        context = self._context(messages, _samples(1))
+        settings = default_settings()
+        settings["resource"] = "GPIB0::18::INSTR"
+        open_module(backend, context)
+        backend.configure(settings, context)
+        run_start(backend, context)
+        original = backend.transport
+        state.query_overrides["GET 0"] = ""
+
+        measure_module(backend, context)
+
+        rows = [payload["values"] for kind, payload in messages if kind == "row"]
+        self.assertEqual(rows[0]["StatusCode"], 3)
+        self.assertNotIn("R1", rows[0])
+        self.assertEqual(len(state.opened), 1)
+        self.assertEqual(state.closed, 0)
+        self.assertIs(backend.transport, original)
+
+    def test_driver_errors_propagate_without_reconnecting(self) -> None:
+        state = _FakeVisaState()
+        backend = self._backend(state)
+        context = self._context([])
+        settings = default_settings()
+        settings["resource"] = "GPIB0::18::INSTR"
+        open_module(backend, context)
+        backend.configure(settings, context)
+        original = backend.transport
+        for error in (ValueError("driver error"), ModuleError("bad reply", "LR700_INVALID_REPLY")):
+            with self.subTest(error=error), patch.object(original, "query", side_effect=error):
+                with self.assertRaises(type(error)) as caught:
+                    backend._query_text("GET 0", context)
+                self.assertIs(caught.exception, error)
+            with self.subTest(write_error=error), patch.object(original, "write", side_effect=error):
+                with self.assertRaises(type(error)) as caught:
+                    backend._write_absolute("MODE 0", context)
+                self.assertIs(caught.exception, error)
+        self.assertEqual(len(state.opened), 1)
+        self.assertEqual(state.closed, 0)
+        self.assertIs(backend.transport, original)
+
+    def test_visa_timeout_still_reconnects(self) -> None:
+        state = _FakeVisaState()
+        backend = self._backend(state)
+        context = self._context([])
+        settings = default_settings()
+        settings["resource"] = "GPIB0::18::INSTR"
+        open_module(backend, context)
+        backend.configure(settings, context)
+        original = backend.transport
+        with patch.object(original, "query", side_effect=VisaIOError(StatusCode.error_timeout)):
+            self.assertTrue(backend._query_text("GET 0", context))
+        self.assertEqual(len(state.opened), 2)
+        self.assertEqual(state.closed, 1)
+        self.assertIsNot(backend.transport, original)
+
+    def test_reconnect_protocol_error_stops_retries(self) -> None:
+        state = _FakeVisaState()
+        backend = self._backend(state)
+        context = self._context([])
+        settings = default_settings()
+        settings.update(resource="GPIB0::18::INSTR", retry_attempts=5)
+        open_module(backend, context)
+        backend.configure(settings, context)
+        state.failures["GET 0"] = 1
+        state.query_overrides["GET 6"] = "invalid protocol"
+
+        with self.assertRaises(ModuleError) as caught:
+            backend._query_text("GET 0", context)
+
+        self.assertEqual(caught.exception.code, "LR700_INVALID_REPLY")
+        self.assertEqual(len(state.opened), 2)
+
+    def test_invalid_safe_state_readback_preserves_connection(self) -> None:
+        state = _FakeVisaState()
+        backend = self._backend(state)
+        context = self._context([])
+        settings = default_settings()
+        settings["resource"] = "GPIB0::18::INSTR"
+        open_module(backend, context)
+        backend.configure(settings, context)
+        original = backend.transport
+        for reply in ("invalid protocol", "5R,3E,50%,1F,0M,0L,00S"):
+            with self.subTest(reply=reply):
+                state.query_overrides["GET 6"] = reply
+                self.assertIsNotNone(backend._best_effort_safe_state(context))
+                self.assertEqual(len(state.opened), 1)
+                self.assertEqual(state.closed, 0)
+                self.assertIs(backend.transport, original)
+
     def test_invalid_measurements_mark_rows_and_continue_scan(
         self,
     ) -> None:
@@ -2040,7 +2136,10 @@ class LR700BackendTests(unittest.TestCase):
         self,
     ) -> None:
         state = _FakeVisaState()
-        state.query_overrides["GET 6"] = "5R,6E,100%,1F,0M,0L,01S"
+        # 仪表接受写命令但 GET 6 始终报告高激励，属于读回不匹配，不能靠重连掩盖。
+        state.query_overrides["GET 6"] = (
+            "5R,6E,100%,1F,0M,0L,01S"
+        )
         messages: list[tuple[str, dict]] = []
         settings = default_settings()
         settings["resource"] = "GPIB0::18::INSTR"
@@ -2057,7 +2156,7 @@ class LR700BackendTests(unittest.TestCase):
         )
         self.assertIsNone(backend.transport)
         self.assertEqual(backend.applied_settings, {})
-        self.assertGreaterEqual(len(state.opened), 2)
+        self.assertEqual(len(state.opened), 1)
 
     def test_filter_mapping_three_times_settle_and_per_slot_duration_fail_closed(
         self,
@@ -2402,7 +2501,7 @@ class LR700BackendTests(unittest.TestCase):
     ) -> None:
         for fault_reply, expected_code, expect_reopen in (
             ("ERROR\n", "LR700_COMMAND_REJECTED", False),
-            ("2R,3E,100%,1F,0M,0L,01S\n", "LR700_WRITE_UNCERTAIN", True),
+            ("2R,3E,100%,1F,0M,0L,01S\n", "LR700_INVALID_REPLY", False),
         ):
             with self.subTest(expected_code=expected_code):
                 state = _FakeVisaState()
