@@ -15,6 +15,7 @@
 | `keithley_2614b` | Keithley 2614B 双通道 SMU A/B 电阻测量 | Beta（仅仿真/协议测试） |
 | `keithley_6517b` | Keithley 6517B 高阻测量（内置电压源 FVMI） | Beta（仅仿真/协议测试） |
 | `lakeshore_372a` | Lake Shore 372 / 372A 交流电阻电桥（1–16 通道扫描） | Beta（仅仿真/协议测试） |
+| `kelvinion_ultra` | 多场 Kelvinion Ultra 恒流/恒压电阻测量（A/B/C 或 B/C + A01–A16 扫描，独立量程/频率/滤波） | Beta（仅离线协议测试） |
 | `lr700` | Linear Research LR-700 + LR-720-16 交流电桥（通用／独立固定配置、按电流上限生成非标 `T=4` Trace、固定基准 ×10） | Beta（已有早期命令读写测试；本次重构与 ×10 仅离线验证，尚未接样品复测） |
 | `simulated_transport` | 无需硬件的四通道模拟电阻模块 | 教学与仿真测试用 |
 

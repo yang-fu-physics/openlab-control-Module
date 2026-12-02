@@ -13,6 +13,7 @@ EXPECTED_INSTRUMENT_FILES = {
     "keithley_2614b": ("keithley_2614b.py",),
     "keithley_6517b": ("keithley_6517b.py",),
     "lakeshore_372a": ("lakeshore_372a.py",),
+    "kelvinion_ultra": ("kelvinion_ultra.py",),
     "lr700": ("lr700.py",),
     "keithley_6221_2182a_delta": (
         "keithley_6221.py",
