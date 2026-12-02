@@ -4,6 +4,10 @@ These codes DECREASE in physical range, unlike Lake Shore 372. Never use a
 combo-box position or a Lake Shore index as an Ultra command value.
 """
 
+EXTERNAL_CHANNELS = tuple(f"A{index:02}" for index in range(1, 17))
+CHANNELS = ("A", "B", "C") + EXTERNAL_CHANNELS
+FREQUENCIES = (9.8, 11.6, 13.7, 16.2, 18.2)
+
 CURRENT_RANGES = (
     (0, "31.6 mA", 31.6e-3),
     # Code 1 is duplicated as 3.16 mA in the supplied manual; omit until verified.
@@ -53,14 +57,22 @@ RESISTANCE_RANGES = (
 )
 
 
+def default_channel(channel):
+    return {
+        "enabled": channel == "A", "current_range": 17, "voltage_range": 11,
+        "resistance_range": 7, "sensor_type": "NTC_RTD", "mode": "I",
+        "autorange": "A", "frequency": 9.8, "pause_seconds": 3.0,
+        "filter_enabled": True, "filter_seconds": 10.0, "filter_window_percent": 50.0,
+        "dwell_seconds": 10.0, "common_mode_reduction": True,
+    }
+
+
 def default_settings():
     return {
         "resource": "",
-        "io_timeout_seconds": 3.0,
+        "io_timeout_seconds": 1.0,
         "extra_settle_seconds": 0.0,
         "channels": {
-            channel: {"enabled": channel == "A", "current_range": 17,
-                      "sensor_type": "NTC_RTD"}
-            for channel in "ABC"
+            channel: default_channel(channel) for channel in CHANNELS
         },
     }
