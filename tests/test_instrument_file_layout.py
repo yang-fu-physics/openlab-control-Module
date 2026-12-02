@@ -14,6 +14,7 @@ EXPECTED_INSTRUMENT_FILES = {
     "keithley_6517b": ("keithley_6517b.py",),
     "lakeshore_372a": ("lakeshore_372a.py",),
     "lr700": ("lr700.py",),
+    "sr830_lockin": ("sr830.py",),
     "keithley_6221_2182a_delta": (
         "keithley_6221.py",
         "keithley_2182a.py",
